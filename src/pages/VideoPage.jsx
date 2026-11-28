@@ -16,6 +16,13 @@ export default function VideoPage() {
   useEffect(() => {
     const controller = new AbortController();
     const previousTitle = document.title;
+    const favicon = document.querySelector('link[rel="icon"]');
+    const previousIcon = favicon ? { href: favicon.getAttribute("href"), type: favicon.getAttribute("type"), sizes: favicon.getAttribute("sizes") } : null;
+    if (favicon) {
+      favicon.setAttribute("href", "/kei/shrek.png");
+      favicon.setAttribute("type", "image/png");
+      favicon.setAttribute("sizes", "48x48");
+    }
     document.title = "kei · Nuestra noche de cine";
     const token = new URLSearchParams(window.location.hash.slice(1)).get("key");
     async function load() {
@@ -38,7 +45,12 @@ export default function VideoPage() {
       }
     }
     void load();
-    return () => { controller.abort(); document.title = previousTitle; };
+    return () => {
+      controller.abort(); document.title = previousTitle;
+      if (favicon && previousIcon) for (const [attribute, value] of Object.entries(previousIcon)) {
+        if (value === null) favicon.removeAttribute(attribute); else favicon.setAttribute(attribute, value);
+      }
+    };
   }, []);
 
   async function playMovie() {
@@ -83,5 +95,6 @@ export default function VideoPage() {
       </div>}
       {playing && <div className="kei-player-top"><button onClick={back} aria-label="Volver a la portada"><ArrowLeft size={24} /></button><span>{movie?.title}</span><button aria-label="Pantalla completa" onClick={() => { const video = player.current; if (video?.requestFullscreen) void video.requestFullscreen().catch(() => {}); else video?.webkitEnterFullscreen?.(); }}><Maximize size={22} /></button></div>}
     </section>
+    {!playing && <a className="kei-icon-credit" href="https://icons8.com/icon/I8NE0pOnAQKj/shrek" target="_blank" rel="noopener noreferrer">Icono: Icons8</a>}
   </main>;
 }
