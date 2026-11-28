@@ -103,13 +103,19 @@ export default function KeiTv({ videoRef, movie }) {
 
   function airplayMovie() {
     setMessage("");
-    try { videoRef.current.webkitShowPlaybackTargetPicker(); }
+    try {
+      videoRef.current.dispatchEvent(new Event("kei:prepare-remote"));
+      videoRef.current.webkitShowPlaybackTargetPicker();
+    }
     catch { setMessage("No se pudo abrir AirPlay. Prueba Duplicar pantalla desde el Centro de control."); }
   }
 
   async function otherDevices() {
     setMessage("");
-    try { await videoRef.current.remote.prompt(); }
+    try {
+      videoRef.current.dispatchEvent(new Event("kei:prepare-remote"));
+      await videoRef.current.remote.prompt();
+    }
     catch (error) {
       if (error?.name !== "NotAllowedError" && error?.name !== "AbortError") setMessage("No se encontraron dispositivos compatibles. Prueba las alternativas de abajo.");
     }
