@@ -63,7 +63,7 @@ export default function VideoPage() {
         <div className="kei-movie-info"><p className="kei-eyebrow">{movie ? "SI NO LE GUSTA, MIENTAME" : "NUESTRA NOCHE DE CINE"}</p>
           <h1>{movie?.title || "Una película.\nUd y yo."}</h1>
           {movie && <p className="kei-metadata">{movie.year}<span />{movie.duration}<span />HD</p>}
-          <p className="kei-description">{movie ? "Me encanta, oyo?" : "Una película para compartir esta noche."}</p>
+          <p className="kei-description">{movie ? "Me encanta, oyó?" : "Una película para compartir esta noche."}</p>
           {status === "ready" && <button className="kei-play" onClick={playMovie}><Play size={22} fill="currentColor" /> Ver película</button>}
           {status === "loading" && <p className="kei-status" role="status">Preparando nuestra película…</p>}
           {status === "missing" && <p className="kei-status">Abre el enlace privado para empezar.</p>}
