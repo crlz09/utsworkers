@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, Maximize, Play } from "lucide-react";
+import { ArrowLeft, Info, Maximize, Play } from "lucide-react";
 import "./VideoPage.css";
 import KeiMovieAccess from "../components/KeiMovieAccess";
 
@@ -95,6 +95,9 @@ export default function VideoPage() {
       </div>}
       {playing && <div className="kei-player-top"><button onClick={back} aria-label="Volver a la portada"><ArrowLeft size={24} /></button><span>{movie?.title}</span><button aria-label="Pantalla completa" onClick={() => { const video = player.current; if (video?.requestFullscreen) void video.requestFullscreen().catch(() => {}); else video?.webkitEnterFullscreen?.(); }}><Maximize size={22} /></button></div>}
     </section>
-    {!playing && <a className="kei-icon-credit" href="https://icons8.com/icon/I8NE0pOnAQKj/shrek" target="_blank" rel="noopener noreferrer">Icono: Icons8</a>}
+    {!playing && <details className="kei-icon-credit">
+      <summary aria-label="Créditos del icono" title="Créditos del icono"><Info size={14} /></summary>
+      <a href="https://icons8.com/icon/I8NE0pOnAQKj/shrek" target="_blank" rel="noopener noreferrer">Icono: Icons8</a>
+    </details>}
   </main>;
 }

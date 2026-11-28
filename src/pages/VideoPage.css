@@ -1,6 +1,10 @@
 body:has(.kei-cinema) { margin: 0; background: #080808; }
 .kei-cinema { position: relative; min-height: 100dvh; background: #080808; color: #fff; font-family: Inter, ui-sans-serif, system-ui, sans-serif; color-scheme: dark; }
-.kei-icon-credit { position: absolute; z-index: 2; bottom: 18px; right: 6vw; color: #8b8580; font-size: 12px; text-underline-offset: 3px; }
+.kei-icon-credit { position: absolute; z-index: 2; bottom: 18px; right: 6vw; color: #8b8580; font-size: 12px; }
+.kei-icon-credit summary { display: grid; place-items: center; padding: 8px; cursor: pointer; list-style: none; }
+.kei-icon-credit summary::-webkit-details-marker { display: none; }
+.kei-icon-credit summary:focus-visible { outline: 2px solid #f0a077; outline-offset: 2px; border-radius: 4px; }
+.kei-icon-credit > a { position: absolute; bottom: 38px; right: 0; width: max-content; padding: 12px 16px; color: #c9c4c1; background: #151313; border: 1px solid #393330; border-radius: 6px; text-underline-offset: 3px; }
 .kei-cinema * { box-sizing: border-box; }
 .kei-cinema button, .kei-cinema a { -webkit-tap-highlight-color: transparent; }
 .kei-cinema button { font: inherit; cursor: pointer; }
