@@ -39,7 +39,11 @@ export function loadKeiCastSdk() {
 }
 
 export function createKeiCastRequest(movie, currentTime, castApi) {
-  const media = new castApi.media.MediaInfo(movie.url, "video/mp4");
+  const media = new castApi.media.MediaInfo(movie.hlsUrl || movie.url, movie.hlsUrl ? "application/x-mpegurl" : "video/mp4");
+  if (movie.hlsUrl) {
+    media.hlsSegmentFormat = castApi.media.HlsSegmentFormat.FMP4;
+    media.hlsVideoSegmentFormat = castApi.media.HlsVideoSegmentFormat.FMP4;
+  }
   media.streamType = castApi.media.StreamType.BUFFERED;
   const metadata = new castApi.media.MovieMediaMetadata();
   metadata.title = movie.title;

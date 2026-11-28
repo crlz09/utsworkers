@@ -4,7 +4,7 @@ import { createKeiCastRequest, transferKeiMovie } from '../src/lib/keiCast.js';
 class MediaInfo { constructor(url,type){this.contentId=url;this.contentType=type;} }
 class LoadRequest { constructor(media){this.media=media;} }
 class Track { constructor(id,type){this.trackId=id;this.type=type;} }
-const api={media:{MediaInfo,LoadRequest,Track,MovieMediaMetadata:class{},StreamType:{BUFFERED:'BUFFERED'},TrackType:{TEXT:'TEXT'},TextTrackType:{SUBTITLES:'SUBTITLES'}},Image:class{constructor(url){this.url=url;}}};
+const api={media:{MediaInfo,LoadRequest,Track,MovieMediaMetadata:class{},StreamType:{BUFFERED:'BUFFERED'},HlsSegmentFormat:{FMP4:'fmp4'},HlsVideoSegmentFormat:{FMP4:'fmp4'},TrackType:{TEXT:'TEXT'},TextTrackType:{SUBTITLES:'SUBTITLES'}},Image:class{constructor(url){this.url=url;}}};
 
 test('TV receives the HTTPS video, playback position, poster and active Spanish subtitles',()=>{
  const movie={url:'https://example.com/private.mp4?token=test',title:'Obsession',poster:'https://example.com/poster.jpg',subtitles:'https://example.com/es.vtt'};
@@ -38,4 +38,14 @@ test('Local playback stops only after the TV successfully accepts the movie', as
  assert.equal(paused,0);
  await transferKeiMovie({loadMedia:async request=>{assert.equal(request.currentTime,100);}},movie,video,api);
  assert.equal(paused,1);
+});
+
+
+test('A segmented movie is sent to Cast as fMP4 HLS rather than the large fallback file',()=>{
+ const request=createKeiCastRequest({url:'https://example.com/movie.mp4',hlsUrl:'https://example.com/master.m3u8',title:'Movie'},30,api);
+ assert.equal(request.media.contentId,'https://example.com/master.m3u8');
+ assert.equal(request.media.contentType,'application/x-mpegurl');
+ assert.equal(request.media.hlsSegmentFormat,'fmp4');
+ assert.equal(request.media.hlsVideoSegmentFormat,'fmp4');
+ assert.equal(request.currentTime,30);
 });
