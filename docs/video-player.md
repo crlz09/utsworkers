@@ -1,14 +1,17 @@
 # kei — one private movie
 
 `/kei` is a minimal single-movie player. `/video` redirects to it. The viewer
-opens a private link and presses **Ver película**, without signing in.
+opens `/kei`, enters `obsession` (case-insensitive), and presses **Ver**.
+The short direct link `/kei#key=obsession` and earlier private links also work.
+No sign-in is required. The movie name now grants access to anyone who knows it.
 
 The MP4 lives in the private Supabase `kei-videos` bucket as `obsession.mp4`.
-`kei-movie` validates a high-entropy capability in the POST body and returns a
+`kei-movie` accepts the configured movie name or the original high-entropy
+capability in the POST body and returns a
 six-hour signed playback URL for this file only. The invitation key is in the
 URL fragment (`#key=...`), not the page's query string. Anyone holding the link
 can watch; it is not bound to a particular person. Rotate `KEI_MOVIE_TOKEN` to
-revoke invitations; already issued playback URLs remain valid for six hours.
+revoke original token invitations (the movie-name access is independent); already issued playback URLs remain valid for six hours.
 Never commit the key or a signed playback URL. Playback URLs stay in memory.
 
 The movie is H.264 with stereo AAC, with MP4 metadata moved to the beginning

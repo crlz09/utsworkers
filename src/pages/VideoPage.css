@@ -19,6 +19,12 @@ body:has(.kei-cinema) { margin: 0; background: #080808; }
 .kei-play { display: inline-flex; align-items: center; justify-content: center; gap: 12px; min-height: 54px; padding: 14px 29px; border: 0; border-radius: 5px; background: #f5f3f1; color: #101010; font-size: 18px !important; font-weight: 750 !important; transition: background .15s; }
 .kei-play:hover { background: #d6d3d0; }
 .kei-status { color: #aaa4a0; font-size: 15px; margin: 0; line-height: 1.6; }
+.kei-access { display: grid; gap: 14px; max-width: 380px; }
+.kei-access label { font-size: 14px; color: #c9c4c1; }
+.kei-access input { width: 100%; min-height: 52px; padding: 13px 16px; border: 1px solid #5a5350; border-radius: 5px; background: #151313; color: #fff; font: inherit; font-size: 16px; }
+.kei-access input:focus-visible { outline: 2px solid #f0a077; outline-offset: 3px; }
+.kei-access .kei-status { min-height: 24px; font-size: 14px; }
+.kei-access .kei-play { justify-self: start; }
 .kei-error { max-width: 450px; color: #ffc1a4; font-size: 15px; line-height: 1.6; margin: 20px 0 0; }
 .kei-cinema.is-playing .kei-header { display: none; }
 .is-playing .kei-stage { height: 100dvh; background: #000; }

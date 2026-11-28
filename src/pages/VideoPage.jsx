@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, Maximize, Play } from "lucide-react";
 import "./VideoPage.css";
+import KeiMovieAccess from "../components/KeiMovieAccess";
 
 const MOVIE_ENDPOINT = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/kei-movie`;
 
@@ -10,6 +11,7 @@ export default function VideoPage() {
   const [playing, setPlaying] = useState(false);
   const [error, setError] = useState("");
   const player = useRef(null);
+  const playRequested = useRef(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -51,10 +53,19 @@ export default function VideoPage() {
     setPlaying(false);
   }
 
+  function openNamedMovie(data) {
+    playRequested.current = true;
+    setMovie(data);
+    setStatus("ready");
+    setError("");
+    document.title = `${data.title} · kei`;
+  }
+
   return <main className={`kei-cinema${playing ? " is-playing" : ""}`}>
     <header className="kei-header"><a href={`${window.location.pathname}${window.location.hash}`} className="kei-wordmark" aria-label="kei, inicio">kei</a><span>5:46 ∞</span></header>
     <section className="kei-stage" aria-label="Película">
       {movie && <video ref={player} src={movie.url} poster={movie.poster} crossOrigin="anonymous" controls={playing} playsInline preload="metadata" aria-label={movie.title}
+        onLoadedMetadata={event => { if (playRequested.current) { playRequested.current = false; void event.currentTarget.play().catch(() => setError("Pulsa Ver película para iniciar la reproducción.")); } }}
         onPlay={() => setPlaying(true)} onEnded={() => setPlaying(false)}
         onError={() => { setError("No se pudo reproducir la película. Recarga la página para renovar el acceso."); setPlaying(false); }}>
         {movie.subtitles && <track kind="subtitles" src={movie.subtitles} srcLang="es" label="Español" default />}
@@ -66,7 +77,7 @@ export default function VideoPage() {
           <p className="kei-description">{movie ? "Me encanta, oyó?" : "Una película para compartir esta noche."}</p>
           {status === "ready" && <button className="kei-play" onClick={playMovie}><Play size={22} fill="currentColor" /> Ver película</button>}
           {status === "loading" && <p className="kei-status" role="status">Preparando nuestra película…</p>}
-          {status === "missing" && <p className="kei-status">Abre el enlace privado para empezar.</p>}
+          {status === "missing" && <KeiMovieAccess onOpen={openNamedMovie} />}
           {error && <p className="kei-error" role="alert">{error}</p>}
         </div>
       </div>}
