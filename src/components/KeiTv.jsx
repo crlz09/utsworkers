@@ -41,9 +41,20 @@ export default function KeiTv({ videoRef, movie }) {
       setSdk("ready");
     }).catch(() => { if (active) setSdk("unavailable"); });
     const video = videoRef.current;
+    const updateCapabilities = () => {
+      const source = video?.currentSrc || video?.src || "";
+      const direct = Boolean(source) && !source.startsWith("blob:");
+      setAirplay(direct && typeof video?.webkitShowPlaybackTargetPicker === "function");
+      setRemoteSupported(direct && typeof video?.remote?.prompt === "function");
+    };
     const updateAirplay = event => setAirplay(event.availability === "available");
     video?.addEventListener("webkitplaybacktargetavailabilitychanged", updateAirplay);
-    return () => { active = false; video?.removeEventListener("webkitplaybacktargetavailabilitychanged", updateAirplay); };
+    video?.addEventListener("loadedmetadata", updateCapabilities);
+    return () => {
+      active = false;
+      video?.removeEventListener("webkitplaybacktargetavailabilitychanged", updateAirplay);
+      video?.removeEventListener("loadedmetadata", updateCapabilities);
+    };
   }, [open, videoRef]);
 
   useEffect(() => {
@@ -70,8 +81,10 @@ export default function KeiTv({ videoRef, movie }) {
 
   function show() {
     setMessage(""); setCopied(false); setManualLink(false);
-    setAirplay(typeof videoRef.current?.webkitShowPlaybackTargetPicker === "function");
-    setRemoteSupported(typeof videoRef.current?.remote?.prompt === "function");
+    const source = videoRef.current?.currentSrc || videoRef.current?.src || "";
+    const directlyPlayable = Boolean(source) && !source.startsWith("blob:");
+    setAirplay(directlyPlayable && typeof videoRef.current?.webkitShowPlaybackTargetPicker === "function");
+    setRemoteSupported(directlyPlayable && typeof videoRef.current?.remote?.prompt === "function");
     if (sdk !== "ready") setSdk("loading");
     setOpen(true);
     if (dialog.current.showModal) dialog.current.showModal();
@@ -104,7 +117,6 @@ export default function KeiTv({ videoRef, movie }) {
   function airplayMovie() {
     setMessage("");
     try {
-      videoRef.current.dispatchEvent(new Event("kei:prepare-remote"));
       videoRef.current.webkitShowPlaybackTargetPicker();
     }
     catch { setMessage("No se pudo abrir AirPlay. Prueba Duplicar pantalla desde el Centro de control."); }
@@ -113,7 +125,6 @@ export default function KeiTv({ videoRef, movie }) {
   async function otherDevices() {
     setMessage("");
     try {
-      videoRef.current.dispatchEvent(new Event("kei:prepare-remote"));
       await videoRef.current.remote.prompt();
     }
     catch (error) {

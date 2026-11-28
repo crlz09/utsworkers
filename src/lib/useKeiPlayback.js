@@ -42,6 +42,14 @@ export default function useKeiPlayback(videoRef, movie, onFailure) {
     async function attach() {
       try {
         if (!movie.hlsUrl) { video.dataset.streamMode = "mp4"; video.src = movie.url; return; }
+        // Keep a real HLS URL on native players so AirPlay and the system
+        // remote-playback picker can hand it to the TV (a blob URL cannot).
+        if (video.canPlayType("application/vnd.apple.mpegurl")) {
+          native.current = true;
+          video.dataset.streamMode = "native-hls";
+          video.src = choice.current === "auto" ? movie.hlsUrl : movie.renditions[choice.current];
+          return;
+        }
         const { default: Hls } = await import("hls.js");
         if (disposed) return;
         if (Hls.isSupported()) {
@@ -70,10 +78,6 @@ export default function useKeiPlayback(videoRef, movie, onFailure) {
           });
           hls.loadSource(movie.hlsUrl);
           hls.attachMedia(video);
-        } else if (video.canPlayType("application/vnd.apple.mpegurl")) {
-          native.current = true;
-          video.dataset.streamMode = "native-hls";
-          video.src = choice.current === "auto" ? movie.hlsUrl : movie.renditions[choice.current];
         } else {
           video.dataset.streamMode = "mp4";
           video.src = movie.url;

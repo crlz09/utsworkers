@@ -1,7 +1,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2.101.1";
 import { manifestFiles, signManifest, masterManifest } from "./manifests.mjs";
 
-const origins = new Set(["https://uts.services", "https://www.uts.services", "http://127.0.0.1:5173", "http://localhost:5173", "http://127.0.0.1:5174"]);
+const origins = new Set(["https://uts.services", "https://www.uts.services", "https://www.gstatic.com", "http://127.0.0.1:5173", "http://localhost:5173", "http://127.0.0.1:5174"]);
 const encoder = new TextEncoder();
 const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 const store = admin.storage.from("kei-videos");

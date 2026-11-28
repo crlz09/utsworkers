@@ -33,10 +33,11 @@ Storage access is denied, and the actual movie plays with sound and seeking.
 
 ## Adaptive playback
 
-The player uses HLS.js 1.7.4 (or native HLS when MSE is unavailable). It requests
+The player prefers native HLS when supported, preserving AirPlay and system
+remote playback. Other browsers use HLS.js 1.7.4. It requests
 1080p first in Auto, then adapts using measured download bandwidth. The quality
 selector can lock 1080p or 720p; returning to Auto restores adaptation. Changing
-quality preserves playback time. The native HLS fallback lets the browser make
+quality preserves playback time. Native HLS lets the browser make
 its own initial adaptive selection; the master lists 1080p first.
 
 1080p preserves the original H.264/AAC streams. 720p uses H.264/AAC and follows
@@ -70,3 +71,8 @@ these system features cannot be universally triggered from a website. Unsupporte
 methods remain labelled accordingly. A temporary direct video URL can be copied
 for a compatible TV player. Its expiry and the separate subtitle track still apply.
 No automatic device connection is attempted. Physical TV testing remains required.
+
+For Google Cast, the default receiver origin `https://www.gstatic.com` is allowed
+by the manifest endpoint. It still requires the same movie name/token and only
+serves the fixed movie. Cast uses the optimized HLS stream when available, with
+fMP4 segment metadata. Safari keeps native HLS instead of an MSE blob URL.
