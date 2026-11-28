@@ -30,3 +30,30 @@ Storage policies do not change. The owner-only bucket policies remain intact.
 Run `npm run build` and lint the changed frontend files. Verify invalid tokens
 are denied, valid tokens return only the intended movie, anonymous direct
 Storage access is denied, and the actual movie plays with sound and seeking.
+
+## Adaptive playback
+
+The player uses HLS.js 1.7.4 (or native HLS when MSE is unavailable). It requests
+1080p first in Auto, then adapts using measured download bandwidth. The quality
+selector can lock 1080p or 720p; returning to Auto restores adaptation. Changing
+quality preserves playback time. The native HLS fallback lets the browser make
+its own initial adaptive selection; the master lists 1080p first.
+
+1080p preserves the original H.264/AAC streams. 720p uses H.264/AAC and follows
+the original keyframes/timestamps. Both use independent fragmented-MP4 segments
+of about six seconds in `hls-v2/{1080,720}/`. The original MP4 remains a fallback.
+Manifests are served through `kei-movie`; every init and media fragment gets a
+six-hour signed Storage URL. Server memory reuses those URLs for two hours,
+so repeated viewers can benefit from CDN caching. Native controls and Spanish
+WebVTT subtitles remain available. Storage stays private.
+
+`upload-kei-hls.mjs <rendition-directory> --follow` can upload completed fragments
+while FFmpeg is still encoding. It excludes the newest fragment, retries failed
+uploads, and publishes the manifest only after all fragments are present. Use
+versioned prefixes when publishing a different encode to avoid stale media.
+
+Validation includes manifest path validation tests; both manual resolutions;
+Auto starting at 1080p and dropping to 720p under a local 2.5 Mbps fixture;
+seeks near the beginning, middle, and end; and real signed-fragment delivery.
+The `<video>` dataset exposes current resolution, bandwidth estimate, buffered
+seconds, and last seek duration for local diagnosis without collecting telemetry.

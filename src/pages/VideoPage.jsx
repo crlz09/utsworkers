@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeft, Info, Maximize, Play } from "lucide-react";
 import "./VideoPage.css";
 import KeiMovieAccess from "../components/KeiMovieAccess";
+import useKeiPlayback from "../lib/useKeiPlayback";
 
 const MOVIE_ENDPOINT = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/kei-movie`;
 
@@ -12,6 +13,13 @@ export default function VideoPage() {
   const [error, setError] = useState("");
   const player = useRef(null);
   const playRequested = useRef(false);
+  const playbackFailure = useCallback(message => { setError(message); setPlaying(false); }, []);
+  const { quality, height, selectQuality } = useKeiPlayback(player, movie, playbackFailure);
+  const qualityControl = movie?.hlsUrl && <label className="kei-quality">Calidad
+    <select aria-label="Calidad del video" value={quality} onChange={event => selectQuality(event.target.value)}>
+      <option value="auto">Auto · {height}p</option><option value="1080">1080p</option><option value="720">720p</option>
+    </select>
+  </label>;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -76,10 +84,9 @@ export default function VideoPage() {
   return <main className={`kei-cinema${playing ? " is-playing" : ""}`}>
     <header className="kei-header"><a href={`${window.location.pathname}${window.location.hash}`} className="kei-wordmark" aria-label="kei, inicio">kei</a><span>5:46 ∞</span></header>
     <section className="kei-stage" aria-label="Película">
-      {movie && <video ref={player} src={movie.url} poster={movie.poster} crossOrigin="anonymous" controls={playing} playsInline preload="metadata" aria-label={movie.title}
+      {movie && <video ref={player} poster={movie.poster} crossOrigin="anonymous" controls={playing} playsInline preload="metadata" aria-label={movie.title}
         onLoadedMetadata={event => { if (playRequested.current) { playRequested.current = false; void event.currentTarget.play().catch(() => setError("Pulsa Ver película para iniciar la reproducción.")); } }}
-        onPlay={() => setPlaying(true)} onEnded={() => setPlaying(false)}
-        onError={() => { setError("No se pudo reproducir la película. Recarga la página para renovar el acceso."); setPlaying(false); }}>
+        onPlay={() => setPlaying(true)} onEnded={() => setPlaying(false)}>
         {movie.subtitles && <track kind="subtitles" src={movie.subtitles} srcLang="es" label="Español" default />}
       </video>}
       {!playing && <div className="kei-cover">
@@ -87,13 +94,13 @@ export default function VideoPage() {
           <h1>{movie?.title || "Una película.\nUd y yo."}</h1>
           {movie && <p className="kei-metadata">{movie.year}<span />{movie.duration}<span />HD</p>}
           <p className="kei-description">{movie ? "Me encanta, oyó?" : "Una película para compartir esta noche."}</p>
-          {status === "ready" && <button className="kei-play" onClick={playMovie}><Play size={22} fill="currentColor" /> Ver película</button>}
+          {status === "ready" && <div className="kei-actions"><button className="kei-play" onClick={playMovie}><Play size={22} fill="currentColor" /> Ver película</button>{qualityControl}</div>}
           {status === "loading" && <p className="kei-status" role="status">Preparando nuestra película…</p>}
           {status === "missing" && <KeiMovieAccess onOpen={openNamedMovie} />}
           {error && <p className="kei-error" role="alert">{error}</p>}
         </div>
       </div>}
-      {playing && <div className="kei-player-top"><button onClick={back} aria-label="Volver a la portada"><ArrowLeft size={24} /></button><span>{movie?.title}</span><button aria-label="Pantalla completa" onClick={() => { const video = player.current; if (video?.requestFullscreen) void video.requestFullscreen().catch(() => {}); else video?.webkitEnterFullscreen?.(); }}><Maximize size={22} /></button></div>}
+      {playing && <div className="kei-player-top"><button onClick={back} aria-label="Volver a la portada"><ArrowLeft size={24} /></button><span>{movie?.title}</span>{qualityControl}<button aria-label="Pantalla completa" onClick={() => { const video = player.current; const stage = video?.closest(".kei-stage"); if (stage?.requestFullscreen) void stage.requestFullscreen().catch(() => {}); else video?.webkitEnterFullscreen?.(); }}><Maximize size={22} /></button></div>}
     </section>
     {!playing && <details className="kei-icon-credit">
       <summary aria-label="Créditos del icono" title="Créditos del icono"><Info size={14} /></summary>

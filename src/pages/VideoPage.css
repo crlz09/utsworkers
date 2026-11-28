@@ -23,6 +23,10 @@ body:has(.kei-cinema) { margin: 0; background: #080808; }
 .kei-description { font-size: clamp(16px, 1.5vw, 20px); line-height: 1.6; color: #c1bdbb; margin: 0 0 34px; }
 .kei-play { display: inline-flex; align-items: center; justify-content: center; gap: 12px; min-height: 54px; padding: 14px 29px; border: 0; border-radius: 5px; background: #f5f3f1; color: #101010; font-size: 18px !important; font-weight: 750 !important; transition: background .15s; }
 .kei-play:hover { background: #d6d3d0; }
+.kei-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 20px; }
+.kei-quality { display: flex; align-items: center; gap: 8px; color: #d3ceca; font-size: 14px; }
+.kei-quality select { max-width: 150px; min-height: 40px; padding: 8px; color: #fff; background: #242121; border: 1px solid #514943; border-radius: 5px; font: inherit; }
+.kei-quality select:focus-visible { outline: 2px solid #f0a077; outline-offset: 3px; }
 .kei-status { color: #aaa4a0; font-size: 15px; margin: 0; line-height: 1.6; }
 .kei-access { display: grid; gap: 14px; max-width: 380px; }
 .kei-access label { font-size: 14px; color: #c9c4c1; }
@@ -41,3 +45,4 @@ body:has(.kei-cinema) { margin: 0; background: #080808; }
 @media (hover: none) { .kei-player-top { opacity: 1; } }
 @media (max-width: 600px) { .kei-header { height: 80px; } .kei-cover { padding: 130px 7vw 110px; } .kei-eyebrow { font-size: 10px; letter-spacing: 3px; } .kei-player-top { padding: 14px; } }
 @media (prefers-reduced-motion: reduce) { .kei-cinema * { transition: none; } }
+@media (max-width: 540px) { .kei-player-top { gap: 6px; } .kei-player-top > span { font-size: 14px; } .kei-player-top .kei-quality { font-size: 12px; gap: 4px; } }
