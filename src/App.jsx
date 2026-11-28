@@ -31,6 +31,7 @@ const CandidateDetailsPage = lazy(() => import("./pages/CandidateDetailsPage"));
 const AdminDocsPage = lazy(() => import("./pages/AdminDocsPage"));
 const OnboardingCertsPage = lazy(() => import("./pages/OnboardingCertsPage"));
 const ScreeningOnboardingPage = lazy(() => import("./pages/ScreeningOnboardingPage"));
+const VideoPage = lazy(() => import("./pages/VideoPage"));
 
 function RouteFallback() {
   return (
@@ -62,6 +63,14 @@ function CandidatesRedirect() {
 }
 
 export default function App() {
+  const location = useLocation();
+  if (/^\/video\/?$/.test(location.pathname)) {
+    return <Navigate to={`/kei${location.search}${location.hash}`} replace />;
+  }
+  if (/^\/kei\/?$/.test(location.pathname)) {
+    return <Suspense fallback={<RouteFallback />}><VideoPage /></Suspense>;
+  }
+
   return (
     <AccessProvider>
       <GlobalQuickNotes />

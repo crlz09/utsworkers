@@ -1,0 +1,28 @@
+# kei — one private movie
+
+`/kei` is a minimal single-movie player. `/video` redirects to it. The viewer
+opens a private link and presses **Ver película**, without signing in.
+
+The MP4 lives in the private Supabase `kei-videos` bucket as `obsession.mp4`.
+`kei-movie` validates a high-entropy capability in the POST body and returns a
+six-hour signed playback URL for this file only. The invitation key is in the
+URL fragment (`#key=...`), not the page's query string. Anyone holding the link
+can watch; it is not bound to a particular person. Rotate `KEI_MOVIE_TOKEN` to
+revoke invitations; already issued playback URLs remain valid for six hours.
+Never commit the key or a signed playback URL. Playback URLs stay in memory.
+
+The movie is H.264 with stereo AAC, with MP4 metadata moved to the beginning
+for streaming. No video recompression is required. Native controls provide
+seeking, volume, and fullscreen; there is no library, account flow, or upload UI.
+
+## Deployment
+
+Deploy the `kei-movie` Edge Function with `verify_jwt=false`; its own capability
+check is mandatory. Set `KEI_MOVIE_TOKEN` through Supabase Secrets. Upload the
+movie via the Storage API, not via SQL. The function permits `uts.services`,
+`www.uts.services`, and the local Vite preview origins. The rest of UTS auth and
+Storage policies do not change. The owner-only bucket policies remain intact.
+
+Run `npm run build` and lint the changed frontend files. Verify invalid tokens
+are denied, valid tokens return only the intended movie, anonymous direct
+Storage access is denied, and the actual movie plays with sound and seeking.
