@@ -63,16 +63,14 @@ export default function VideoPage() {
         <div className="kei-movie-info"><p className="kei-eyebrow">NUESTRA NOCHE DE CINE</p>
           <h1>{movie?.title || "Una película.\nTú y yo."}</h1>
           {movie && <p className="kei-metadata">{movie.year}<span />{movie.duration}<span />HD</p>}
-          <p className="kei-description">La distancia se queda fuera.<br />Esta noche, la película es nuestra.</p>
+          <p className="kei-description">Una película para compartir esta noche.</p>
           {status === "ready" && <button className="kei-play" onClick={playMovie}><Play size={22} fill="currentColor" /> Ver película</button>}
           {status === "loading" && <p className="kei-status" role="status">Preparando nuestra película…</p>}
           {status === "missing" && <p className="kei-status">Abre el enlace privado para empezar.</p>}
           {error && <p className="kei-error" role="alert">{error}</p>}
         </div>
-        <span className="kei-cover-note">SOLO NOS FALTA DARLE PLAY.</span>
       </div>}
       {playing && <div className="kei-player-top"><button onClick={back} aria-label="Volver a la portada"><ArrowLeft size={24} /></button><span>{movie?.title}</span><button aria-label="Pantalla completa" onClick={() => { const video = player.current; if (video?.requestFullscreen) void video.requestFullscreen().catch(() => {}); else video?.webkitEnterFullscreen?.(); }}><Maximize size={22} /></button></div>}
     </section>
-    {!playing && <footer className="kei-footer"><span>Una película. Tú y yo.</span><span>Hecho para compartir este momento.</span></footer>}
   </main>;
 }
