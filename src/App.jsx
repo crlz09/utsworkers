@@ -68,7 +68,7 @@ export default function App() {
     return <Navigate to={`/kei${location.search}${location.hash}`} replace />;
   }
   if (/^\/kei\/?$/.test(location.pathname)) {
-    return <Suspense fallback={<RouteFallback />}><VideoPage /></Suspense>;
+    return <Suspense fallback={<div role="status" aria-label="Cargando película" style={{ position: "fixed", inset: 0, background: "#080808" }} />}><VideoPage /></Suspense>;
   }
 
   return (
