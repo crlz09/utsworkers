@@ -52,7 +52,7 @@ export default function VideoPage() {
   }
 
   return <main className={`kei-cinema${playing ? " is-playing" : ""}`}>
-    <header className="kei-header"><a href={`${window.location.pathname}${window.location.hash}`} className="kei-wordmark" aria-label="kei, inicio">kei</a><span>5:46</span></header>
+    <header className="kei-header"><a href={`${window.location.pathname}${window.location.hash}`} className="kei-wordmark" aria-label="kei, inicio">kei</a><span>5:46 ∞</span></header>
     <section className="kei-stage" aria-label="Película">
       {movie && <video ref={player} src={movie.url} poster={movie.poster} crossOrigin="anonymous" controls={playing} playsInline preload="metadata" aria-label={movie.title}
         onPlay={() => setPlaying(true)} onEnded={() => setPlaying(false)}
@@ -60,10 +60,10 @@ export default function VideoPage() {
         {movie.subtitles && <track kind="subtitles" src={movie.subtitles} srcLang="es" label="Español" default />}
       </video>}
       {!playing && <div className="kei-cover">
-        <div className="kei-movie-info"><p className="kei-eyebrow">NUESTRA NOCHE DE CINE</p>
-          <h1>{movie?.title || "Una película.\nTú y yo."}</h1>
+        <div className="kei-movie-info"><p className="kei-eyebrow">{movie ? "SI NO LE GUSTA, MIENTAME" : "NUESTRA NOCHE DE CINE"}</p>
+          <h1>{movie?.title || "Una película.\nUd y yo."}</h1>
           {movie && <p className="kei-metadata">{movie.year}<span />{movie.duration}<span />HD</p>}
-          <p className="kei-description">Una película para compartir esta noche.</p>
+          <p className="kei-description">{movie ? "Me encanta, oyo?" : "Una película para compartir esta noche."}</p>
           {status === "ready" && <button className="kei-play" onClick={playMovie}><Play size={22} fill="currentColor" /> Ver película</button>}
           {status === "loading" && <p className="kei-status" role="status">Preparando nuestra película…</p>}
           {status === "missing" && <p className="kei-status">Abre el enlace privado para empezar.</p>}

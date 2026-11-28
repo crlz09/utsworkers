@@ -6,7 +6,7 @@ body:has(.kei-cinema) { margin: 0; background: #080808; }
 .kei-cinema button:focus-visible, .kei-cinema a:focus-visible { outline: 2px solid #f0a077; outline-offset: 6px; }
 .kei-header { position: absolute; top: 0; left: 0; width: 100%; z-index: 3; display: flex; justify-content: space-between; align-items: center; height: 100px; padding: 0 6vw; background: linear-gradient(#080808c9, transparent); }
 .kei-wordmark { color: #f0a077; text-decoration: none; font-size: 36px; letter-spacing: -2px; font-weight: 800; }
-.kei-header > span { color: #c9c4c1; font-size: 14px; letter-spacing: 4px; }
+.kei-header > span { color: #c9c4c1; font-size: 14px; font-weight: 700; letter-spacing: 4px; }
 .kei-stage { position: relative; min-height: 100dvh; overflow: hidden; background: radial-gradient(ellipse at 84% 42%, #30201f 0%, #171315 28%, #0b0b0c 58%, #080808 78%); }
 .kei-stage > video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .38; }
 .kei-cover { position: relative; z-index: 1; min-height: 100dvh; display: flex; align-items: center; padding: 150px 8vw 110px; background: linear-gradient(90deg, #080808f5 5%, #080808ae 48%, #08080805 100%), linear-gradient(0deg, #080808, transparent 42%); }
