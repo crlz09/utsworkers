@@ -38,10 +38,11 @@ await new Promise((resolve, reject) => {
   task.start();
 });
 const token = randomBytes(32).toString('hex');
-const config = spawnSync('npx', ['supabase', 'secrets', 'set', '--project-ref', project, '--env-file', '/dev/stdin'], {
-  input: `KEI_MOVIE_TOKEN=${token}\n`, encoding: 'utf8', env: process.env,
+const configured = await fetch(`https://api.supabase.com/v1/projects/${project}/secrets`, {
+  method: 'POST', headers: { Authorization: `Bearer ${credential.stdout.trim()}`, 'Content-Type': 'application/json' },
+  body: JSON.stringify([{ name: 'KEI_MOVIE_TOKEN', value: token }]),
 });
-if (config.status !== 0) throw new Error('Movie uploaded; invitation secret could not be configured.');
+if (!configured.ok) throw new Error('Movie uploaded; invitation secret could not be configured.');
 const api = `https://${project}.supabase.co/functions/v1/kei-movie`;
 const valid = await fetch(api, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token }) });
 if (!valid.ok) throw new Error(`Movie uploaded; playback authorization returned ${valid.status}`);
