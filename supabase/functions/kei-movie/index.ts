@@ -26,9 +26,10 @@ Deno.serve(async request => {
     for (let index = 0; index < wanted.length; index++) difference |= received[index] ^ wanted[index];
     if (difference !== 0) return new Response("Unauthorized", { status: 401, headers });
     const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
-    const { data, error } = await admin.storage.from("kei-videos").createSignedUrl("obsession.mp4", 6 * 60 * 60);
-    if (error) return new Response("Movie unavailable", { status: 503, headers });
-    return Response.json({ title: "Obsession", year: "2026", duration: "1 h 49 min", url: data.signedUrl }, { headers });
+    const { data, error } = await admin.storage.from("kei-videos").createSignedUrls(["obsession.mp4", "poster.jpg", "es.vtt"], 6 * 60 * 60);
+    if (error || !data?.[0]?.signedUrl) return new Response("Movie unavailable", { status: 503, headers });
+    return Response.json({ title: "Obsession", year: "2026", duration: "1 h 49 min", url: data[0].signedUrl,
+      poster: data[1]?.signedUrl, subtitles: data[2]?.signedUrl }, { headers });
   } catch {
     return new Response("Invalid request", { status: 400, headers });
   }

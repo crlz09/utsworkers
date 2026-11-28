@@ -54,9 +54,11 @@ export default function VideoPage() {
   return <main className={`kei-cinema${playing ? " is-playing" : ""}`}>
     <header className="kei-header"><a href={`${window.location.pathname}${window.location.hash}`} className="kei-wordmark" aria-label="kei, inicio">kei</a><span>5:46</span></header>
     <section className="kei-stage" aria-label="Película">
-      {movie && <video ref={player} src={movie.url} controls={playing} playsInline preload="metadata" aria-label={movie.title}
+      {movie && <video ref={player} src={movie.url} poster={movie.poster} crossOrigin="anonymous" controls={playing} playsInline preload="metadata" aria-label={movie.title}
         onPlay={() => setPlaying(true)} onEnded={() => setPlaying(false)}
-        onError={() => { setError("No se pudo reproducir la película. Recarga la página para renovar el acceso."); setPlaying(false); }} />}
+        onError={() => { setError("No se pudo reproducir la película. Recarga la página para renovar el acceso."); setPlaying(false); }}>
+        {movie.subtitles && <track kind="subtitles" src={movie.subtitles} srcLang="es" label="Español" default />}
+      </video>}
       {!playing && <div className="kei-cover">
         <div className="kei-movie-info"><p className="kei-eyebrow">NUESTRA NOCHE DE CINE</p>
           <h1>{movie?.title || "Una película.\nTú y yo."}</h1>
