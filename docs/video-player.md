@@ -30,3 +30,17 @@ Storage policies do not change. The owner-only bucket policies remain intact.
 Run `npm run build` and lint the changed frontend files. Verify invalid tokens
 are denied, valid tokens return only the intended movie, anonymous direct
 Storage access is denied, and the actual movie plays with sound and seeking.
+
+## TV playback
+
+**Ver en TV** opens a keyboard-accessible dialog. Google Cast loads its Web Sender
+SDK only when the dialog opens and uses Google's Default Media Receiver, without
+a registered custom receiver. It transfers the playback position, title, poster,
+and signed Spanish WebVTT track. Local playback pauses only after the receiver
+accepts the load. The dialog offers remote pause/play, 30-second seeks and stop.
+Safari AirPlay and the standard Remote Playback picker are feature-detected.
+Miracast, Smart View, Google Home, TV browser, VLC/DLNA and HDMI have instructions;
+these system features cannot be universally triggered from a website. Unsupported
+methods remain labelled accordingly. A temporary direct video URL can be copied
+for a compatible TV player. Its expiry and the separate subtitle track still apply.
+No automatic device connection is attempted. Physical TV testing remains required.
