@@ -102,8 +102,8 @@ export default function VideoPage() {
         </div>
       </div>}
       {playing && <div className="kei-player-top"><button onClick={back} aria-label="Volver a la portada"><ArrowLeft size={24} /></button><span>{movie?.title}</span>{qualityControl}<button aria-label="Pantalla completa" onClick={() => { const video = player.current; const stage = video?.closest(".kei-stage"); if (stage?.requestFullscreen) void stage.requestFullscreen().catch(() => {}); else video?.webkitEnterFullscreen?.(); }}><Maximize size={22} /></button></div>}
+      {movie && <KeiTv videoRef={player} movie={movie} />}
     </section>
-    {movie && <KeiTv videoRef={player} movie={movie} />}
     {!playing && <details className="kei-icon-credit">
       <summary aria-label="Créditos del icono" title="Créditos del icono"><Info size={14} /></summary>
       <a href="https://icons8.com/icon/I8NE0pOnAQKj/shrek" target="_blank" rel="noopener noreferrer">Icono: Icons8</a>
