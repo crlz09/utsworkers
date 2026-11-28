@@ -12,7 +12,8 @@ revoke invitations; already issued playback URLs remain valid for six hours.
 Never commit the key or a signed playback URL. Playback URLs stay in memory.
 
 The movie is H.264 with stereo AAC, with MP4 metadata moved to the beginning
-for streaming. No video recompression is required. Native controls provide
+for streaming. Spanish subtitles are extracted as a private WebVTT sidecar.
+The poster is a private still from the same file. No video recompression is required. Native controls provide
 seeking, volume, and fullscreen; there is no library, account flow, or upload UI.
 
 ## Deployment
