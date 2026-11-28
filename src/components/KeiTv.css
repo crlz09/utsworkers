@@ -1,0 +1,36 @@
+.kei-tv-entry { position: absolute; z-index: 4; top: 108px; right: 6vw; }
+.kei-tv-button { display: inline-flex; align-items: center; gap: 9px; background: #141414c9; color: #eee; border: 1px solid #57504a; border-radius: 6px; padding: 11px 16px; font-size: 14px !important; font-weight: 650 !important; }
+.kei-tv-button:hover { background: #302925; }
+.is-playing .kei-tv-entry { position: fixed; top: 82px; right: 30px; }
+.kei-tv-dialog { position: fixed; width: min(630px, calc(100vw - 32px)); max-height: calc(100dvh - 48px); padding: 28px; border: 1px solid #49413a; border-radius: 14px; background: #171513; color: #eee; box-shadow: 0 24px 90px #000c; overflow-y: auto; }
+.kei-tv-dialog::backdrop { background: #000b; }
+.kei-tv-heading { display: flex; align-items: start; justify-content: space-between; gap: 16px; }
+.kei-tv-heading p { margin: 0 0 10px; color: #f0a077; font-size: 11px; letter-spacing: 2px; }
+.kei-tv-heading h2 { color: #fff; font-size: 28px; font-weight: 650; margin: 0; }
+.kei-tv-close { background: transparent; color: #ddd; border: 0; padding: 5px; display: grid; place-items: center; }
+.kei-tv-intro { color: #bdb5af; font-size: 15px; line-height: 1.65; margin: 20px 0; }
+.kei-tv-methods { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+.kei-tv-methods button { display: flex; align-items: start; flex-direction: column; gap: 10px; border: 1px solid #665345; border-radius: 9px; padding: 18px; background: #29221e; color: #f0a077; text-align: left; min-height: 145px; }
+.kei-tv-methods button:hover:enabled { background: #3b2c23; }
+.kei-tv-methods button:disabled { opacity: .5; cursor: default; }
+.kei-tv-methods strong { color: #f7f4f2; font-size: 15px; }
+.kei-tv-methods small { color: #c6bcb5; font-size: 13px; line-height: 1.5; }
+.kei-tv-message { color: #f0bc9f; font-size: 14px; line-height: 1.6; margin: 18px 0; }
+.kei-tv-message:empty { display: none; }
+.kei-tv-alternatives { margin-top: 26px; }
+.kei-tv-alternatives h3 { font-size: 18px; font-weight: 600; margin: 0 0 10px; }
+.kei-tv-alternatives > p, .kei-tv-alternatives details p { color: #bcb2aa; font-size: 14px; line-height: 1.7; margin: 0 0 14px; }
+.kei-tv-alternatives details { border-top: 1px solid #3b342e; padding: 15px 0; }
+.kei-tv-alternatives summary { font-size: 14px; line-height: 1.55; cursor: pointer; color: #e4dcd6; }
+.kei-tv-alternatives details[open] summary { margin-bottom: 12px; color: #f0a077; }
+.kei-tv-alternatives a { color: #f0a077; font-size: 13px; text-underline-offset: 3px; }
+.kei-tv-copy { padding: 20px 0; border-top: 1px solid #3b342e; }
+.kei-tv-copy button, .kei-tv-controls button { display: inline-flex; align-items: center; gap: 9px; border: 1px solid #665345; border-radius: 6px; padding: 11px 14px; color: #eee; background: #29221e; font-size: 14px; }
+.kei-tv-copy p, .kei-tv-note { color: #bcb2aa; font-size: 13px; line-height: 1.65; margin: 12px 0 0; }
+.kei-tv-copy input { width: 100%; margin-top: 12px; padding: 12px; font: inherit; font-size: 14px; background: #0e0d0c; border: 1px solid #665345; border-radius: 5px; color: #ddd; }
+.kei-tv-remote { margin: 20px 0; padding: 18px; background: #25201b; border: 1px solid #665345; border-radius: 8px; }
+.kei-tv-remote > p { font-size: 14px; margin: 0 0 14px; }
+.kei-tv-controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.kei-tv-controls span { font-size: 13px; color: #c6bcb5; }
+.kei-tv-link-button { color: #f0a077; background: none; border: 0; padding: 15px 0 0; font-size: 14px !important; }
+@media (max-width:600px) { .kei-tv-entry { top: 85px; } .is-playing .kei-tv-entry { top: 70px; right: 18px; } .kei-tv-dialog { padding: 21px; } .kei-tv-methods { grid-template-columns: minmax(0,1fr); } .kei-tv-methods button { min-height: 120px; } }

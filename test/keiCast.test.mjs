@@ -1,0 +1,41 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createKeiCastRequest, transferKeiMovie } from '../src/lib/keiCast.js';
+class MediaInfo { constructor(url,type){this.contentId=url;this.contentType=type;} }
+class LoadRequest { constructor(media){this.media=media;} }
+class Track { constructor(id,type){this.trackId=id;this.type=type;} }
+const api={media:{MediaInfo,LoadRequest,Track,MovieMediaMetadata:class{},StreamType:{BUFFERED:'BUFFERED'},TrackType:{TEXT:'TEXT'},TextTrackType:{SUBTITLES:'SUBTITLES'}},Image:class{constructor(url){this.url=url;}}};
+
+test('TV receives the HTTPS video, playback position, poster and active Spanish subtitles',()=>{
+ const movie={url:'https://example.com/private.mp4?token=test',title:'Obsession',poster:'https://example.com/poster.jpg',subtitles:'https://example.com/es.vtt'};
+ const request=createKeiCastRequest(movie,1732.5,api);
+ assert.equal(request.media.contentId,movie.url);
+ assert.equal(request.media.contentType,'video/mp4');
+ assert.equal(request.currentTime,1732.5);
+ assert.equal(request.autoplay,true);
+ assert.equal(request.media.metadata.images[0].url,movie.poster);
+ assert.equal(request.media.tracks[0].trackContentId,movie.subtitles);
+ assert.equal(request.media.tracks[0].trackContentType,'text/vtt');
+ assert.equal(request.media.tracks[0].language,'es');
+ assert.deepEqual(request.activeTrackIds,[1]);
+});
+
+test('Missing optional assets and invalid playback times do not create invalid Cast tracks',()=>{
+ for(const time of [undefined,NaN,-10]){
+  const request=createKeiCastRequest({url:'https://example.com/movie.mp4',title:'Movie'},time,api);
+  assert.equal(request.currentTime,0);
+  assert.equal(request.media.tracks,undefined);
+  assert.equal(request.activeTrackIds,undefined);
+ }
+});
+
+
+test('Local playback stops only after the TV successfully accepts the movie', async()=>{
+ let paused=0;
+ const video={currentTime:100,ended:false,pause(){paused++;}};
+ const movie={url:'https://example.com/movie.mp4',title:'Movie'};
+ await assert.rejects(transferKeiMovie({loadMedia:async()=>{throw new Error('offline');}},movie,video,api));
+ assert.equal(paused,0);
+ await transferKeiMovie({loadMedia:async request=>{assert.equal(request.currentTime,100);}},movie,video,api);
+ assert.equal(paused,1);
+});

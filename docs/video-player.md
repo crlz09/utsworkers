@@ -57,3 +57,16 @@ Auto starting at 1080p and dropping to 720p under a local 2.5 Mbps fixture;
 seeks near the beginning, middle, and end; and real signed-fragment delivery.
 The `<video>` dataset exposes current resolution, bandwidth estimate, buffered
 seconds, and last seek duration for local diagnosis without collecting telemetry.
+## TV playback
+
+**Ver en TV** opens a keyboard-accessible dialog. Google Cast loads its Web Sender
+SDK only when the dialog opens and uses Google's Default Media Receiver, without
+a registered custom receiver. It transfers the playback position, title, poster,
+and signed Spanish WebVTT track. Local playback pauses only after the receiver
+accepts the load. The dialog offers remote pause/play, 30-second seeks and stop.
+Safari AirPlay and the standard Remote Playback picker are feature-detected.
+Miracast, Smart View, Google Home, TV browser, VLC/DLNA and HDMI have instructions;
+these system features cannot be universally triggered from a website. Unsupported
+methods remain labelled accordingly. A temporary direct video URL can be copied
+for a compatible TV player. Its expiry and the separate subtitle track still apply.
+No automatic device connection is attempted. Physical TV testing remains required.

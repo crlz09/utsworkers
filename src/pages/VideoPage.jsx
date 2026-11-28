@@ -3,6 +3,7 @@ import { ArrowLeft, Info, Maximize, Play } from "lucide-react";
 import "./VideoPage.css";
 import KeiMovieAccess from "../components/KeiMovieAccess";
 import useKeiPlayback from "../lib/useKeiPlayback";
+import KeiTv from "../components/KeiTv";
 
 const MOVIE_ENDPOINT = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/kei-movie`;
 
@@ -84,7 +85,7 @@ export default function VideoPage() {
   return <main className={`kei-cinema${playing ? " is-playing" : ""}`}>
     <header className="kei-header"><a href={`${window.location.pathname}${window.location.hash}`} className="kei-wordmark" aria-label="kei, inicio">kei</a><span>5:46 ∞</span></header>
     <section className="kei-stage" aria-label="Película">
-      {movie && <video ref={player} poster={movie.poster} crossOrigin="anonymous" controls={playing} playsInline preload="metadata" aria-label={movie.title}
+      {movie && <video ref={player} poster={movie.poster} crossOrigin="anonymous" controls={playing} playsInline preload="metadata" x-webkit-airplay="allow" aria-label={movie.title}
         onLoadedMetadata={event => { if (playRequested.current) { playRequested.current = false; void event.currentTarget.play().catch(() => setError("Pulsa Ver película para iniciar la reproducción.")); } }}
         onPlay={() => setPlaying(true)} onEnded={() => setPlaying(false)}>
         {movie.subtitles && <track kind="subtitles" src={movie.subtitles} srcLang="es" label="Español" default />}
@@ -102,6 +103,7 @@ export default function VideoPage() {
       </div>}
       {playing && <div className="kei-player-top"><button onClick={back} aria-label="Volver a la portada"><ArrowLeft size={24} /></button><span>{movie?.title}</span>{qualityControl}<button aria-label="Pantalla completa" onClick={() => { const video = player.current; const stage = video?.closest(".kei-stage"); if (stage?.requestFullscreen) void stage.requestFullscreen().catch(() => {}); else video?.webkitEnterFullscreen?.(); }}><Maximize size={22} /></button></div>}
     </section>
+    {movie && <KeiTv videoRef={player} movie={movie} />}
     {!playing && <details className="kei-icon-credit">
       <summary aria-label="Créditos del icono" title="Créditos del icono"><Info size={14} /></summary>
       <a href="https://icons8.com/icon/I8NE0pOnAQKj/shrek" target="_blank" rel="noopener noreferrer">Icono: Icons8</a>
