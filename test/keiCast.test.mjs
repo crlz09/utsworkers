@@ -49,3 +49,25 @@ test('A segmented movie is sent to Cast as fMP4 HLS rather than the large fallba
  assert.equal(request.media.hlsVideoSegmentFormat,'fmp4');
  assert.equal(request.currentTime,30);
 });
+
+test('Cast SDK loads once and reports unavailable browsers without an unhandled failure', async()=>{
+ const previousWindow=globalThis.window;
+ const previousDocument=globalThis.document;
+ try {
+  let scripts=0;
+  globalThis.window={};
+  globalThis.document={createElement:()=>({remove(){}}),head:{appendChild(){scripts++;queueMicrotask(()=>window.__onGCastApiAvailable(false));}}};
+  const unavailable=await import('../src/lib/keiCast.js?sdk=unavailable');
+  await assert.rejects(unavailable.loadKeiCastSdk(),/no está disponible/);
+  assert.equal(scripts,1);
+  scripts=0;
+  globalThis.window={};
+  globalThis.document={createElement:()=>({remove(){}}),head:{appendChild(){scripts++;queueMicrotask(()=>{window.cast={framework:{}};window.chrome={cast:{}};window.__onGCastApiAvailable(true);});}}};
+  const available=await import('../src/lib/keiCast.js?sdk=available');
+  await Promise.all([available.loadKeiCastSdk(),available.loadKeiCastSdk()]);
+  assert.equal(scripts,1);
+ } finally {
+  if(previousWindow===undefined) delete globalThis.window; else globalThis.window=previousWindow;
+  if(previousDocument===undefined) delete globalThis.document; else globalThis.document=previousDocument;
+ }
+});
