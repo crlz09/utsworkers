@@ -13,7 +13,6 @@ export default function VideoPage() {
   const [playing, setPlaying] = useState(false);
   const [error, setError] = useState("");
   const player = useRef(null);
-  const playRequested = useRef(false);
   const playbackFailure = useCallback(message => { setError(message); setPlaying(false); }, []);
   const { quality, height, selectQuality } = useKeiPlayback(player, movie, playbackFailure);
   const qualityControl = movie?.hlsUrl && <details className="kei-options" onKeyDown={event => { if (event.key === "Escape") { event.currentTarget.open = false; event.currentTarget.querySelector("summary").focus(); } }}><summary aria-label="Más opciones" title="Más opciones"><MoreVertical size={22} /></summary><div className="kei-options-menu"><label className="kei-quality">Quality
@@ -75,7 +74,6 @@ export default function VideoPage() {
   }
 
   function openNamedMovie(data) {
-    playRequested.current = true;
     setMovie(data);
     setStatus("ready");
     setError("");
@@ -86,7 +84,6 @@ export default function VideoPage() {
     <header className="kei-header"><a href={`${window.location.pathname}${window.location.hash}`} className="kei-wordmark" aria-label="kei, inicio">kei</a><span>5:46 ∞</span></header>
     <section className="kei-stage" aria-label="Película">
       {movie && <video ref={player} poster={movie.poster} crossOrigin="anonymous" controls={playing} playsInline preload="metadata" x-webkit-airplay="allow" aria-label={movie.title}
-        onLoadedMetadata={event => { if (playRequested.current) { playRequested.current = false; void event.currentTarget.play().catch(() => setError("Pulsa Ver película para iniciar la reproducción.")); } }}
         onPlay={() => setPlaying(true)} onEnded={() => setPlaying(false)}>
         {movie.subtitles && <track kind="subtitles" src={movie.subtitles} srcLang="es" label="Español" default />}
       </video>}
