@@ -55,3 +55,10 @@ body:has(.kei-cinema) { margin: 0; background: #080808; }
 .kei-options-menu { position: absolute; top: calc(100% + 8px); right: 0; padding: 14px; border: 1px solid #393535; border-radius: 8px; background: #1b1919; box-shadow: 0 12px 35px #0009; }
 .kei-options-menu .kei-quality { flex-direction: column; align-items: stretch; gap: 10px; min-width: 150px; }
 @media (max-width:600px) { .kei-player-top-cover { top: 78px; } }
+
+.kei-options-menu { width: 248px; max-width: calc(100vw - 32px); }
+.kei-options-menu .kei-quality select { max-width: none; }
+.kei-options-menu .kei-copy-video { display: flex; align-items: center; gap: 10px; width: 100%; margin-top: 14px; padding: 12px 0; border: 0; border-top: 1px solid #393535; border-radius: 0; background: transparent; text-align: left; font-size: 13px; }
+.kei-options-menu .kei-copy-video:hover { color: #f0a077; }
+.kei-copy-note { margin: 0; font-size: 11px; line-height: 1.5; color: #aaa4a0; }
+.kei-copy-url { width: 100%; margin-top: 10px; padding: 8px; border: 1px solid #514943; border-radius: 4px; background: #111; color: #eee; font: inherit; font-size: 12px; }

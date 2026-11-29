@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowLeft, Info, Maximize, MoreVertical, Play } from "lucide-react";
+import { ArrowLeft, Check, Copy, Info, Maximize, MoreVertical, Play } from "lucide-react";
 import "./VideoPage.css";
 import KeiMovieAccess from "../components/KeiMovieAccess";
 import useKeiPlayback from "../lib/useKeiPlayback";
@@ -12,14 +12,23 @@ export default function VideoPage() {
   const [status, setStatus] = useState("loading");
   const [playing, setPlaying] = useState(false);
   const [error, setError] = useState("");
+  const [copyState, setCopyState] = useState("idle");
   const player = useRef(null);
   const playbackFailure = useCallback(message => { setError(message); setPlaying(false); }, []);
   const { quality, height, selectQuality } = useKeiPlayback(player, movie, playbackFailure);
-  const qualityControl = movie?.hlsUrl && <details className="kei-options" onKeyDown={event => { if (event.key === "Escape") { event.currentTarget.open = false; event.currentTarget.querySelector("summary").focus(); } }}><summary aria-label="Más opciones" title="Más opciones"><MoreVertical size={22} /></summary><div className="kei-options-menu"><label className="kei-quality">Quality
+  async function copyVideoLink() {
+    try { await navigator.clipboard.writeText(movie.url); setCopyState("copied"); }
+    catch { setCopyState("manual"); }
+  }
+  const qualityControl = movie && <details className="kei-options" onKeyDown={event => { if (event.key === "Escape") { event.currentTarget.open = false; event.currentTarget.querySelector("summary").focus(); } }}><summary aria-label="Más opciones" title="Más opciones"><MoreVertical size={22} /></summary><div className="kei-options-menu">{movie.hlsUrl && <label className="kei-quality">Quality
     <select aria-label="Quality" value={quality} onChange={event => selectQuality(event.target.value)}>
       <option value="auto">Auto · {height}p</option><option value="1080">1080p</option><option value="720">720p</option>
     </select>
-  </label></div></details>;
+  </label>}
+    <button className="kei-copy-video" onClick={copyVideoLink}>{copyState === "copied" ? <Check size={17} /> : <Copy size={17} />}{copyState === "copied" ? "Enlace copiado" : "Copiar enlace del video"}</button>
+    <p className="kei-copy-note" role="status">{copyState === "copied" ? "Copiado. " : ""}Enlace temporal con acceso directo al video.</p>
+    {copyState === "manual" && <input className="kei-copy-url" aria-label="Enlace temporal del video" readOnly value={movie.url} onFocus={event => event.target.select()} />}
+  </div></details>;
 
   useEffect(() => {
     const controller = new AbortController();
