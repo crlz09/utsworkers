@@ -46,3 +46,12 @@ body:has(.kei-cinema) { margin: 0; background: #080808; }
 @media (max-width: 600px) { .kei-header { height: 80px; } .kei-cover { padding: 130px 7vw 110px; } .kei-eyebrow { font-size: 10px; letter-spacing: 3px; } .kei-player-top { padding: 14px; } }
 @media (prefers-reduced-motion: reduce) { .kei-cinema * { transition: none; } }
 @media (max-width: 540px) { .kei-player-top { gap: 6px; } .kei-player-top > span { font-size: 14px; } .kei-player-top .kei-quality { font-size: 12px; gap: 4px; } }
+
+.kei-player-top-cover { top: 94px; opacity: 1; background: transparent; }
+.kei-options { position: relative; }
+.kei-options > summary { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; background: #0005; cursor: pointer; list-style: none; }
+.kei-options > summary::-webkit-details-marker { display: none; }
+.kei-options > summary:focus-visible { outline: 2px solid #f0a077; outline-offset: 3px; }
+.kei-options-menu { position: absolute; top: calc(100% + 8px); right: 0; padding: 14px; border: 1px solid #393535; border-radius: 8px; background: #1b1919; box-shadow: 0 12px 35px #0009; }
+.kei-options-menu .kei-quality { flex-direction: column; align-items: stretch; gap: 10px; min-width: 150px; }
+@media (max-width:600px) { .kei-player-top-cover { top: 78px; } }
