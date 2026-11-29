@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowLeft, Check, Copy, Info, Maximize, MoreVertical, Play } from "lucide-react";
+import { ArrowLeft, Check, Copy, Info, Maximize, MoreVertical } from "lucide-react";
 import "./VideoPage.css";
 import KeiMovieAccess from "../components/KeiMovieAccess";
 import useKeiPlayback from "../lib/useKeiPlayback";
 import KeiTv from "../components/KeiTv";
+import KeiPlayActions from "../components/KeiPlayActions";
+import { keiProgressKey } from "../lib/keiProgress";
 
 const MOVIE_ENDPOINT = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/kei-movie`;
 
@@ -95,17 +97,17 @@ export default function VideoPage() {
         onPlay={() => setPlaying(true)} onEnded={() => setPlaying(false)}>
         {movie.subtitles && <track kind="subtitles" src={movie.subtitles} srcLang="es" label="Español" default />}
       </video>}
-      {!playing && <div className="kei-cover">
+      <div className="kei-cover" hidden={playing}>
         <div className="kei-movie-info"><p className="kei-eyebrow">{movie ? "SI NO LE GUSTA, MIENTAME" : "NUESTRA NOCHE DE CINE"}</p>
           <h1>{movie?.title || "Una película.\nUd y yo."}</h1>
           {movie && <p className="kei-metadata">{movie.year}<span />{movie.duration}<span />HD</p>}
           <p className="kei-description">{movie ? "Me encanta, oyó?" : "Una película para compartir esta noche."}</p>
-          {status === "ready" && <div className="kei-actions"><button className="kei-play" onClick={playMovie}><Play size={22} fill="currentColor" /> Ver película</button></div>}
+          {status === "ready" && <KeiPlayActions key={keiProgressKey(movie)} movie={movie} videoRef={player} onPlay={playMovie} />}
           {status === "loading" && <p className="kei-status" role="status">Preparando nuestra película…</p>}
           {status === "missing" && <KeiMovieAccess onOpen={openNamedMovie} />}
           {error && <p className="kei-error" role="alert">{error}</p>}
         </div>
-      </div>}
+      </div>
       {movie && <div className={`kei-player-top${playing ? "" : " kei-player-top-cover"}`}>{playing && <><button onClick={back} aria-label="Volver a la portada"><ArrowLeft size={24} /></button><span>{movie?.title}</span></>}{!playing && <span />}{qualityControl}<KeiTv videoRef={player} movie={movie} /><button aria-label="Pantalla completa" onClick={() => { const video = player.current; const stage = video?.closest(".kei-stage"); if (stage?.requestFullscreen) void stage.requestFullscreen().catch(() => {}); else video?.webkitEnterFullscreen?.(); }}><Maximize size={22} /></button></div>}
     </section>
     {!playing && <details className="kei-icon-credit">

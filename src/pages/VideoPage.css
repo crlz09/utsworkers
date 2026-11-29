@@ -61,3 +61,7 @@ body:has(.kei-cinema) { margin: 0; background: #080808; }
 .kei-options-menu .kei-copy-video { display: flex; align-items: center; gap: 10px; width: 100%; margin-top: 14px; padding: 12px 0; border: 0; border-top: 1px solid #393535; border-radius: 0; background: transparent; text-align: left; font-size: 13px; }
 .kei-options-menu .kei-copy-video:hover { color: #f0a077; }
 .kei-copy-url { width: 100%; margin-top: 10px; padding: 8px; border: 1px solid #514943; border-radius: 4px; background: #111; color: #eee; font: inherit; font-size: 12px; }
+
+.kei-cover[hidden] { display: none; }
+.kei-restart { border: 1px solid #625c58; border-radius: 5px; background: #222b; color: #eee; padding: 14px 20px; min-height: 54px; font-size: 15px !important; }
+.kei-restart:hover { background: #393534; }
