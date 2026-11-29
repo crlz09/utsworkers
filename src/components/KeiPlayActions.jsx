@@ -57,6 +57,9 @@ export default function KeiPlayActions({ movie, videoRef, onPlay }) {
       video.currentTime = target;
       pendingSeek.current = null;
     };
+    // Native HLS can discard its first fragments after a long seek. Reload
+    // the source for a full restart rather than seeking into discarded media.
+    if (!position && video.currentTime > 0 && video.dataset.streamMode !== "hls") video.load();
     if (video.readyState >= 1) seek();
     else { pendingSeek.current = seek; video.addEventListener("loadedmetadata", seek, { once: true }); }
     if (!position) {
