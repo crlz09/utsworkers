@@ -22,7 +22,7 @@ export async function getCurrentUserAccess() {
   // Claiming a worker profile is reserved for actual candidate sessions.
   const [adminRes, clientRes] = await Promise.all([
     supabase.from("admin_permissions")
-      .select("user_id, can_edit_workers, can_delete_workers")
+      .select("user_id, can_edit_workers, can_delete_workers, can_access_payroll")
       .eq("user_id", user.id).maybeSingle(),
     supabase.from("client_users")
       .select("user_id, client_name, recruiter_name, is_active, can_view_cts_jobs")

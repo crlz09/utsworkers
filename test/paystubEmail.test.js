@@ -13,7 +13,7 @@ function fixture(){
   upsert(values){this.upsertValue=values;return this;}
   insert(values){this.insertValue=values;return this;}update(values){this.updateValue=values;return this;}
   then(resolve,reject){return Promise.resolve().then(()=>{
-   let rows=this.table==='admin_permissions'?[{user_id:state.user?.id,can_delete_workers:state.supervisor}]:this.table==='contractor_paystub_history'?state.stubs:this.table==='workers'?state.workers:this.table==='contractor_paystub_email_status'?state.statuses:state.jobs;
+   let rows=this.table==='admin_permissions'?[{user_id:state.user?.id,can_delete_workers:true,can_access_payroll:state.supervisor}]:this.table==='contractor_paystub_history'?state.stubs:this.table==='workers'?state.workers:this.table==='contractor_paystub_email_status'?state.statuses:state.jobs;
    if(this.upsertValue){const old=rows.find(r=>r.paystub_id===this.upsertValue.paystub_id);if(old)Object.assign(old,this.upsertValue);else rows.push({...this.upsertValue});return {data:null,error:null};}
    if(this.insertValue){
     if(rows.some(r=>r.paystub_id===this.insertValue.paystub_id))return {data:null,error:{code:'23505'}};

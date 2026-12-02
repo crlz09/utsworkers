@@ -3,13 +3,14 @@ import { useSearchParams } from 'react-router-dom';
 import { RefreshCw, ShieldCheck } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useAccess } from '../lib/accessContext';
+import { canAccessPayroll } from '../lib/payrollAccess';
 import { payrollAmounts, payrollWeek } from '../lib/payroll';
 import ContractorPaystubs from '../components/ContractorPaystubs';
 import './PayrollPage.css';
 
 export default function PayrollPage() {
   const { access } = useAccess();
-  const allowed = !!access?.permissions?.can_delete_workers;
+  const allowed = canAccessPayroll(access);
   const [params,setParams] = useSearchParams();
   const [week,setWeek] = useState(() => {
     const requested=params.get('week');
@@ -46,7 +47,7 @@ export default function PayrollPage() {
     void load();
     return()=>{active=false;};
   },[allowed,week,reload]);
-  if (!allowed) return <main className="payroll-page"><section className="pay-card pay-empty"><ShieldCheck size={28}/><h1>Payroll</h1><p>Supervisor access is required to view payroll information.</p></section></main>;
+  if (!allowed) return <main className="payroll-page"><section className="pay-card pay-empty"><ShieldCheck size={28}/><h1>Payroll</h1><p>Payroll administrator access is required to view this information.</p></section></main>;
   return <main className="payroll-page">
     <header className="pay-header"><div><p className="pay-kicker">UTS OPERATIONS · OWNED TEAM</p><h1>Payroll</h1><p className="pay-subtitle">Prepare and manage 1099 contractor paystubs.</p></div><button className="pay-btn" onClick={()=>setReload(n=>n+1)} disabled={source.loading}><RefreshCw size={14} className={source.loading?'pay-spin':''}/>Refresh view</button></header>
     {source.error&&<div role="alert" className="pay-alert error">Payroll defaults could not be loaded: {source.error}. Enter and verify the statement amounts manually. <button onClick={()=>setReload(n=>n+1)}>Retry</button></div>}

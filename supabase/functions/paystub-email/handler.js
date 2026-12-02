@@ -15,8 +15,8 @@ export function createPaystubEmailHandler({createAdmin,config,buildPdf,fetchEmai
       const token=request.headers.get('Authorization')?.replace(/^Bearer\s+/i,'')||'';
       const {data:auth,error:authError}=await admin.auth.getUser(token);
       if(authError||!auth?.user)return reply(401,{error:'Sign in to continue.'});
-      const permission=check(await admin.from('admin_permissions').select('can_delete_workers').eq('user_id',auth.user.id).maybeSingle());
-      if(!permission?.can_delete_workers)return reply(403,{error:'Supervisor access is required to email paystubs.'});
+      const permission=check(await admin.from('admin_permissions').select('can_access_payroll').eq('user_id',auth.user.id).maybeSingle());
+      if(!permission?.can_access_payroll)return reply(403,{error:'Payroll administrator access is required to email paystubs.'});
       if(Number(request.headers.get('content-length')||0)>20000)return reply(413,{error:'Request too large.'});
       const body=await request.json(),settings=config();
       if(!['preview','send','status'].includes(body.action))return reply(400,{error:'Invalid email action.'});

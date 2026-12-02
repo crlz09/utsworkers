@@ -23,13 +23,14 @@ import "./UtsTopNavBar.css";
 import utsLogo from "../assets/uts-logo.png";
 import { useAccess } from "../lib/accessContext";
 import QuickNotesShortcut from "./QuickNotesShortcut";
+import { canAccessPayroll } from "../lib/payrollAccess";
 
 const NAV_ITEMS = [
   { label: "Candidates", path: "/admin/candidate", icon: UsersRound, section: "candidates" },
   { label: "Onboarding", path: "/admin/onboarding/planner", icon: ClipboardList },
   { label: "Projects", path: "/cts-jobs", icon: BriefcaseBusiness },
   { label: "Hours", path: "/hours", icon: Clock3 },
-  { label: "Payroll", path: "/payroll", icon: Wallet, supervisorOnly: true },
+  { label: "Payroll", path: "/payroll", icon: Wallet, payrollOnly: true },
   { label: "Billing", path: "/invoice", icon: FileText },
   { label: "Reports", path: "/breakdown", icon: ChartNoAxesCombined },
   { label: "Overview", path: "/admin/overview", icon: LayoutDashboard, section: "overview" },
@@ -235,7 +236,7 @@ export default function UtsTopNavBar({ rightSlot = null }) {
         </button>
         <nav className="uts-ops-nav">
           <div className="uts-ops-section-label">Workspace</div>
-          {NAV_ITEMS.filter((item) => (!item.supervisorOnly || canViewActivity) && (!item.adminOnly || canViewDocs)).map((item) => {
+          {NAV_ITEMS.filter((item) => (!item.payrollOnly || canAccessPayroll(access)) && (!item.supervisorOnly || canViewActivity) && (!item.adminOnly || canViewDocs)).map((item) => {
             const Icon = item.icon;
             const active = item.section === "overview"
               ? location.pathname === "/admin/overview"
