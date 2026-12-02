@@ -25,7 +25,7 @@ try{
     insert into auth.users values('${id(1)}','carlosjmr12@gmail.com'),('${id(2)}','enmanuel2050@gmail.com'),('${id(3)}','andrearamirez@universaltalentsource.com'),('${id(4)}','worker@example.test');
     insert into admin_permissions values('${id(1)}',true,true),('${id(2)}',true,true),('${id(3)}',true,true);
   `);
-  await db.exec(await readFile(new URL('../supabase/migrations/20261202041500_payroll_admin_access.sql',import.meta.url),'utf8'));
+  await db.exec(await readFile(new URL('../supabase/migrations/20261202041814_payroll_admin_access.sql',import.meta.url),'utf8'));
   for(const n of [1,2,3,4]){
     await db.exec(`set role authenticated;set request.jwt.claim.sub='${id(n)}';`);
     assert.equal((await db.query('select public.can_access_payroll() as allowed')).rows[0].allowed,n<=2);

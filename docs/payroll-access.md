@@ -6,6 +6,6 @@ Payroll administration uses the server-owned `admin_permissions.can_access_payro
 
 Worker self-service remains separate: employees can read their own paystubs through the existing ownership policy. This does not grant Payroll administration or access to other employees' records.
 
-Migration: `20261202041500_payroll_admin_access.sql`. Deploy the updated paystub-email authorization and frontend after applying it. Other supervisor permissions remain unchanged.
+Migration: `20261202041814_payroll_admin_access.sql`. Deploy the updated paystub-email authorization and frontend after applying it. Other supervisor permissions remain unchanged.
 
 Verification: `node --test test/payrollAccess.test.js test/paystubEmail.test.js`; `scripts/verify-payroll-access-db.mjs` checks the actual migration in isolated PGlite; `scripts/verify-payroll-access-ui.mjs` checks the four staff role combinations against mocked APIs, including direct route access and untrusted user metadata.

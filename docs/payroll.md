@@ -1,6 +1,6 @@
 # Payroll preparation
 
-`/payroll` is a supervisor-only preparation workspace for OWNED assignments. It does not submit payroll, change Gusto records or move money.
+`/payroll` is a Payroll-administrator-only preparation workspace for OWNED assignments. It does not submit payroll, change Gusto records or move money.
 
 ## Directory refresh
 
@@ -36,7 +36,7 @@ CSV exports are review files for Excel, not Gusto upload files. They include sou
 
 ## Database and access
 
-Apply `20261030203043_payroll_workspace.sql` and `20261030204525_payroll_cts_weekly_source.sql`. All payroll tables use RLS and `can_delete_workers()` (the existing supervisor permission), with no anonymous access. No credentials, SSNs, tax IDs or bank information are stored. `import_payroll_gusto_directory` is an invoker function with an explicit supervisor check. The draft trigger validates OWNED assignments and source versions.
+Apply `20261030203043_payroll_workspace.sql` and `20261030204525_payroll_cts_weekly_source.sql`. All payroll tables use RLS and the dedicated `can_access_payroll()` permission (see payroll-access.md), with no anonymous access. No credentials, SSNs, tax IDs or bank information are stored. `import_payroll_gusto_directory` is an invoker function with an explicit supervisor check. The draft trigger validates OWNED assignments and source versions.
 
 The first directory was imported during setup. Future automated background synchronization and Gusto draft submission require a separately deployed backend connection; the local CLI session alone does not authorize or create a production web integration.
 
