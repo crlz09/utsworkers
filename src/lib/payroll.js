@@ -1,4 +1,4 @@
-import { perDiemValue } from './candidateCompensation.js';
+import { perDiemValue, assignmentPerDiem } from './candidateCompensation.js';
 export const payrollMoney = (n) => Math.round((Number(n) + Number.EPSILON) * 100) / 100;
 export function payrollWeek(date = new Date()) {
   const d = typeof date === 'string' ? new Date(`${date}T12:00:00`) : new Date(date);
@@ -22,11 +22,12 @@ export function payrollAmounts(assignment, review, draft) {
   const regular = approved ? Number(review.regular_hours || 0) : 0;
   const overtime = approved ? Number(review.overtime_hours || 0) : 0;
   const doubleTime = approved ? Number(review.double_time_hours || 0) : 0;
-  const rate = draft ? draft.rate : review?.rate ?? null;
-  const sourcePerDiem = review?.per_diem_total;
-  const perDiem = draft ? draft.per_diem_total
-    : presentNumber(sourcePerDiem) && Number(sourcePerDiem) > 0 ? Number(sourcePerDiem)
-      : presentNumber(sourcePerDiem) && Number(sourcePerDiem) === 0 && perDiemValue(assignment.per_diem_snapshot) === 'NO' ? 0 : null;
+  // CTS RATE minus fee can still include per diem. Employee wages belong to
+  // the assignment (or an explicitly reviewed weekly draft), never that spread.
+  const rate = draft ? draft.rate : assignment.rate_snapshot ?? null;
+  const policy = assignmentPerDiem(assignment.per_diem_snapshot);
+  const perDiem = draft ? draft.per_diem_total : policy.mode === 'none' ? 0
+    : policy.mode === 'hourly' ? payrollMoney((regular+overtime)*policy.rate) : null;
   const wages = approved && presentNumber(rate) && Number(rate) > 0 ? payrollMoney(regular*Number(rate) + overtime*Number(rate)*1.5 + doubleTime*Number(rate)*2) : null;
   const total = wages != null && presentNumber(perDiem) && Number(perDiem) >= 0 ? payrollMoney(wages+Number(perDiem)) : null;
   return { regular,overtime,doubleTime,rate,perDiem,wages,total,approved };

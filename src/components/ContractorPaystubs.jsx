@@ -9,8 +9,11 @@ import './ContractorPaystubs.css';
 import PaystubEmailDialog from './PaystubEmailDialog';
 import PaystubExcelImport from './PaystubExcelImport';
 
-export default function ContractorPaystubs({ week, onWeekChange, sourceRows, sourceLoading }) {
-  const [view,setView]=useState('create'),[selected,setSelected]=useState('');
+export default function ContractorPaystubs({ week, onWeekChange, sourceRows, sourceLoading, weeklyHandoff = null, onClearHandoff = () => {} }) {
+  const [localView,setLocalView]=useState('create'),[localSelected,setLocalSelected]=useState('');
+  const view=weeklyHandoff?'create':localView, selected=weeklyHandoff?.assignmentId||localSelected;
+  const setView=value=>{if(weeklyHandoff&&value==='create')return;if(weeklyHandoff)setLocalSelected(weeklyHandoff.assignmentId);onClearHandoff();setLocalView(value);};
+  const setSelected=value=>{onClearHandoff();setLocalSelected(value);};
   const [importBusy,setImportBusy]=useState(false);
   const [reload,setReload]=useState(0),[roster,setRoster]=useState({loading:true,rows:[],error:''});
   useEffect(()=>{
@@ -26,13 +29,13 @@ export default function ContractorPaystubs({ week, onWeekChange, sourceRows, sou
     <div hidden={view!=='import'}><PaystubExcelImport roster={roster.rows} rosterLoading={roster.loading} rosterError={roster.error} onBusy={setImportBusy} onHistory={()=>setView('history')}/></div>
     {view==='history'?<ContractorPaystubHistory/>:view==='create'?<>
       <section className="pay-card paystub-setup"><label>Week starting (Monday)<input type="date" value={week} onChange={e=>{if(e.target.value)onWeekChange(payrollWeek(e.target.value));}}/></label><label>1099 contractor · placed<select value={selected} onChange={e=>setSelected(e.target.value)} disabled={roster.loading||!!roster.error}><option value="">Choose a contractor…</option>{roster.rows.map(a=><option key={a.id} value={a.id}>{a.worker?.name||a.name_snapshot}</option>)}</select></label><button className="pay-btn" onClick={()=>{setRoster(r=>({...r,loading:true}));setReload(r=>r+1);}} disabled={roster.loading}><RefreshCw size={14}/>Refresh contractors</button></section>
-      {roster.error?<p role="alert" className="paystub-error">{roster.error}</p>:roster.loading?<p role="status">Loading placed 1099 contractors…</p>:!roster.rows.length?<p className="pay-empty">No linked employees are currently classified as 1099 and placed.</p>:!assignment?<div className="pay-card pay-empty">Choose a contractor to prepare a weekly paystub.</div>:sourceLoading?<p role="status">Loading payroll defaults…</p>:<PaystubEditor key={`${week}:${assignment.id}`} assignment={assignment} row={sourceRows.find(r=>r.assignment.id===assignment.id)} week={week} onHistory={()=>setView('history')}/>}
+      {roster.error?<p role="alert" className="paystub-error">{roster.error}</p>:roster.loading?<p role="status">Loading placed 1099 contractors…</p>:!roster.rows.length?<p className="pay-empty">No linked employees are currently classified as 1099 and placed.</p>:!assignment?<div className="pay-card pay-empty">Choose a contractor to prepare a weekly paystub.</div>:sourceLoading?<p role="status">Loading payroll defaults…</p>:<PaystubEditor key={`${week}:${assignment.id}:${weeklyHandoff?.token||''}`} assignment={assignment} row={sourceRows.find(r=>r.assignment.id===assignment.id)} week={week} onHistory={()=>setView('history')} weeklyHandoff={weeklyHandoff}/>}
     </>:null}
   </section>;
 }
 
-function PaystubEditor({ assignment, row, week, onHistory }) {
-  const [values,setValues]=useState(()=>paystubDraft(assignment,row,week));
+function PaystubEditor({ assignment, row, week, onHistory, weeklyHandoff }) {
+  const [values,setValues]=useState(()=>({...paystubDraft(assignment,row,week),...weeklyHandoff?.values}));
   const [latest,setLatest]=useState({loading:true,value:null,error:''}),[lookup,setLookup]=useState(0);
   const [reviewed,setReviewed]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[saved,setSaved]=useState(null),[pdfBusy,setPdfBusy]=useState(false);
   const [emailOpen,setEmailOpen]=useState(false);
@@ -62,6 +65,14 @@ function PaystubEditor({ assignment, row, week, onHistory }) {
     e.preventDefault();if(!payload||!reviewed||latest.loading||latest.error||doubleTime||saved)return;
     setBusy(true);setError('');
     try{
+      if(weeklyHandoff){
+        const [report,preparation]=await Promise.all([
+          supabase.from('cts_weekly_reports').select('revision').eq('id',weeklyHandoff.reportId).single(),
+          supabase.from('payroll_weekly_preparations').select('revision,source_revision').eq('report_id',weeklyHandoff.reportId).single(),
+        ]);
+        if(report.error||preparation.error)throw report.error||preparation.error;
+        if(report.data.revision!==weeklyHandoff.sourceRevision||preparation.data.revision!==weeklyHandoff.preparationRevision||preparation.data.source_revision!==weeklyHandoff.sourceRevision)throw new Error('The weekly source changed. Reopen and review the UTS weekly preparation before finalizing.');
+      }
       const {data,error}=await supabase.from('contractor_paystubs').insert(payload).select(PAYSTUB_FIELDS).single();
       if(error)throw error;
       setSaved(data);
@@ -71,7 +82,8 @@ function PaystubEditor({ assignment, row, week, onHistory }) {
   if(saved)return <div className="paystub-saved"><div className="paystub-success" role="status"><FileCheck2 size={22}/><div><strong>Final paystub saved · {paystubUsd(saved.net_payment)}</strong><p>{saved.worker_name} can now view and download it at My paystubs in the employee portal. Version {saved.revision} is preserved in the history.</p></div></div><div className="paystub-actions"><button className="pay-btn primary" disabled={pdfBusy} onClick={()=>void download()}><Download size={15}/>{pdfBusy?'Preparing PDF…':'Download PDF'}</button><button className="pay-btn" onClick={()=>setEmailOpen(true)}><Mail size={15}/>Email paystub</button><button className="pay-btn" onClick={onHistory}>Open final history</button></div>{error&&<p className="paystub-error" role="alert">{error}</p>}<ContractorPaystubView stub={saved}/>{emailOpen&&<PaystubEmailDialog ids={[saved.id]} onClose={()=>setEmailOpen(false)} onSent={()=>{}}/>}</div>;
   return <div className="paystub-editor-grid"><form className="pay-card paystub-editor" onSubmit={finalize}>
     <h3>Statement details</h3><p className="paystub-muted">{paystubDate(week)} – {paystubDate(shiftPayrollWeek(week,6))}. Drafts are not saved. Finalize to publish to the employee.</p>
-    <p className="paystub-muted">{row?.approved?'Matched weekly payroll hours and rate are prefilled. Review every field before finalizing.':'No matched source hours. Enter and verify the hours, rate and weekly per diem.'}</p>
+    <p className="paystub-muted">{row?.approved?'Hours come from CTS. Base pay and hourly per diem come from the CTS Jobs assignment; confirm them for this period. A blank rate or per diem needs review.':'No matched source hours. Enter and verify the hours, rate and weekly per diem.'}</p>
+    {weeklyHandoff&&<p className="pay-alert">Loaded from saved UTS weekly preparation v{weeklyHandoff.preparationRevision}, CTS v{weeklyHandoff.sourceRevision}. Review the payment and finalize explicitly.</p>}
     {doubleTime&&<p className="paystub-error" role="alert">This payroll row includes double-time hours. The 1099 template supports regular and overtime only. Review the source before issuing this statement.</p>}
     <fieldset disabled={busy}><div className="paystub-fields">
       <label>Payment date<input type="date" required value={values.payment_date} onChange={e=>update('payment_date',e.target.value)}/></label>

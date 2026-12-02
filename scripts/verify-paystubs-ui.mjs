@@ -28,7 +28,7 @@ async function contextFor(mode){
   const send=(value,count)=>route.fulfill({status:200,contentType:'application/json',headers:count==null?{}:{'content-range':`0-${Math.max(0,count-1)}/${count}`,'access-control-expose-headers':'content-range'},body:req.method()==='HEAD'?'':JSON.stringify(value)});
   if(url.pathname.includes('/auth/v1/user'))return send(user);
   if(table==='next_contractor_paystub_number')return send(`111226-${String(++nextStatementNumber).padStart(2,'0')}`);
-  if(table==='admin_permissions')return send(mode==='admin'?{can_edit_workers:true,can_delete_workers:true}:null);
+  if(table==='admin_permissions')return send(mode==='admin'?{can_edit_workers:true,can_delete_workers:true,can_access_payroll:true}:null);
   if(table==='client_users')return send(null);
   if(table==='workers')return send(mode==='admin'?[worker]:worker);
   if(table==='cts_jobs')return send([job]);

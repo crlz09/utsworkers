@@ -22,3 +22,16 @@ export function perDiemValue(value) {
   const text = String(value ?? "").trim();
   return !text || /^no$/i.test(text) || /^\$?0+(?:\.0+)?$/.test(text) ? "NO" : text;
 }
+
+export function assignmentPerDiem(value) {
+  const text = String(value ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[\s$]/g, '');
+  if (!text) return { mode: 'review', rate: '', legacy100: false };
+  if (/^(no|0(?:\.0+)?)$/.test(text)) return { mode: 'none', rate: 0, legacy100: false };
+  const legacy100 = /^100(?:\.0{1,2})?(?:\/(?:day|dia)|daily|diario)?$/.test(text);
+  if (legacy100) return { mode: 'review', rate: 10, legacy100: true };
+  const hourly = /^(\d+(?:\.\d{1,2})?)\/(?:h|hr|hour|hora)$/.exec(text);
+  if (hourly) return { mode: 'hourly', rate: Number(hourly[1]), legacy100: false };
+  const daily = /^(\d+(?:\.\d{1,2})?)(?:\/(?:day|dia)|daily|diario)$/.exec(text);
+  if (daily) return { mode: 'daily', rate: Number(daily[1]), legacy100: false };
+  return { mode: 'review', rate: '', legacy100: false };
+}
