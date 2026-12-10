@@ -30,6 +30,7 @@ const NAV_ITEMS = [
   { label: "Projects", path: "/cts-jobs", icon: BriefcaseBusiness },
   { label: "Hours", path: "/hours", icon: Clock3 },
   { label: "Payroll", path: "/payroll", icon: Wallet, supervisorOnly: true },
+  { label: "Concept", path: "/concept", icon: Wallet, supervisorOnly: true },
   { label: "Billing", path: "/invoice", icon: FileText },
   { label: "Reports", path: "/breakdown", icon: ChartNoAxesCombined },
   { label: "Overview", path: "/admin/overview", icon: LayoutDashboard, section: "overview" },
