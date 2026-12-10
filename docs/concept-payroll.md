@@ -35,8 +35,9 @@ Reloading requires importing the Gusto template again. No payment API is called.
 ## Database installation
 
 Migration: `supabase/migrations/20261210010148_concept_payroll_workspace.sql`.
-Apply it to an isolated test Supabase project before enabling the preview.
-It has not been applied to the production database. It adds four RLS-protected
+It is installed on the isolated `payroll-concept` Supabase branch
+(`dmuwrobwtntucutfdvvh`). It has not been applied to the production database.
+It adds four RLS-protected
 tables (`concept_payrolls`, `concept_aliases`, `concept_defaults`, `concept_audit`)
 and private validation/audit triggers. It does not update existing rows or tables.
 Anonymous users have no access. Authenticated administrators cannot edit or
@@ -44,7 +45,32 @@ delete audit entries. Server triggers independently validate approval inputs,
 state transitions, source reconciliation, deductions, exclusions and totals.
 The only security-definer function appends audit records in an unexposed schema.
 This migration was executed and exercised in isolated embedded Postgres (PGlite).
-Hosted Supabase advisors and PostgREST integration still need a test project.
+Hosted Supabase security advisors and authenticated PostgREST lifecycle checks
+have also run against the isolated branch.
+
+### Web test environment
+
+The Vercel Preview overrides for `feature/payroll-concept` point only to this
+test database. `VITE_CONCEPT_SANDBOX=true` enables dedicated Concept routes and a
+test login. Other previews and Production environment variables are unchanged.
+The sandbox displays a persistent test banner and has no navigation into
+production modules. Its account is separate from production accounts; the
+generated credentials are provided privately outside the repository.
+
+Supabase's automatic branch initialization could not replay the existing
+migration history because original application tables are missing from that
+history. The manually installed `supabase/sandbox/concept_bootstrap.sql` supplies
+only the minimum read-only directory and access tables required by Concept. It
+refuses a database that already contains UTS application tables. This file is
+deliberately outside `migrations/` and must never be applied to production.
+The branch can retain a `MIGRATIONS_FAILED` provisioning label from that initial
+replay; its database, Auth and REST services are separately verified operational.
+
+The test directory contains a one-time snapshot of 36 placed owned workers:
+names and assignment compensation only. No tax identifiers, bank details,
+production credentials or historical payroll records were copied. Test changes
+do not sync back. The test account is a payroll administrator only in this
+isolated database. Existing production administrative permissions are unchanged.
 
 ## Supported workflows and limits
 

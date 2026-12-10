@@ -18,6 +18,7 @@ const HoursTrackerPage = lazy(() => import("./pages/HoursTrackerPage"));
 const CtsWeeklyPage = lazy(() => import("./pages/CtsWeeklyPage"));
 const PayrollPage = lazy(() => import("./pages/PayrollPage"));
 const ConceptPage = lazy(() => import("./pages/ConceptPage"));
+const ConceptSandboxApp = lazy(() => import("./pages/ConceptSandboxApp"));
 const WorkerPaystubsPage = lazy(() => import("./pages/WorkerPaystubsPage"));
 const InvoicePage = lazy(() => import("./pages/InvoicePage"));
 const WorkerHoursPage = lazy(() => import("./pages/WorkerHoursPage"));
@@ -63,6 +64,9 @@ function CandidatesRedirect() {
 }
 
 export default function App() {
+  if (import.meta.env.VITE_CONCEPT_SANDBOX === 'true') {
+    return <Suspense fallback={<RouteFallback />}><ConceptSandboxApp /></Suspense>;
+  }
   return (
     <AccessProvider>
       <GlobalQuickNotes />
