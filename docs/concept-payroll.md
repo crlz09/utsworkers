@@ -79,10 +79,12 @@ Hosted Supabase advisors and PostgREST integration still need a test project.
 ## Historical validation: Week Ending 2026-11-29
 
 `weekly breakdown 1129.xlsx` is final UTS payroll; the original
-`UTS WK END 11-29-2026 (1).xlsx` is CTS hours/billing. `WEEKLY BREAKDOWN (3).xlsx`
-contains multiple weeks; its `11292026` sheet reconciles to the standalone file.
-The duplicate `Copy of 11292026` is not imported as another payroll. Its December
-draft and other historical sheets are not treated as November hours.
+`UTS WK END 11-29-2026 (1).xlsx` is the confirmed CTS hours/billing source.
+The third reference is the original Gusto contractor-payment CSV template.
+The mistakenly attached multi-week workbook is excluded from the reference set;
+its contents are not used to establish payroll rules or validation results.
+Reconciliation uses only the confirmed CTS file, the standalone final UTS payroll
+and the Gusto template.
 
 | Control                                 |                        Result |
 | --------------------------------------- | ----------------------------: |
