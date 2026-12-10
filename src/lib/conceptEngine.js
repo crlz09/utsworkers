@@ -47,6 +47,7 @@ export function validateLine(row, rows = []) {
     if (Number(row[hours]) > 0 && (!valid(row[rate]) || Number(row[rate]) <= 0)) errors.push(`Missing or invalid ${rate}`);
   }
   if (!['none','hourly','daily','fixed'].includes(row.perDiemType)) errors.push('Missing per diem information');
+  for (const k of ['perDiemRate','eligibleHours','eligibleDays','fixedPerDiem','perDiemOverride']) if (row[k] !== '' && row[k] != null && !valid(row[k])) errors.push(`Invalid ${k}`);
   for (const k of ['extras','deductions','serviceFee','billPerDiem','billAdjustment']) if (!valid(row[k])) errors.push(`Invalid ${k}`);
   if (!row.billingConfirmed) errors.push('Confirm billing and service fee');
   if (!row.paymentConfirmed) errors.push('Confirm payment rules and adjustments');
@@ -55,6 +56,7 @@ export function validateLine(row, rows = []) {
   const amounts = calculateLine(row);
   if (Object.values(amounts).some(v => v === null || !Number.isFinite(v))) errors.push('Incomplete calculation');
   if (amounts.totalPay < 0) errors.push('Unexpected negative payment');
+  if (amounts.totalBilling < 0) errors.push('Unexpected negative billing');
   if (row.sourceBilling != null && amounts.totalBilling !== productCents(row.sourceBilling) && !row.billingReason?.trim()) errors.push('Billing differs from CTS: explain adjustment');
   if (row.employmentType === '1099' && !row.gustoCode) errors.push('Missing Gusto worker_code');
   if (Number(row.deductions) > 0) errors.push('Deduction requires confirmed external treatment');
@@ -64,6 +66,9 @@ export function validateLine(row, rows = []) {
 export function validatePayroll(payroll) {
   const errors = payroll.rows.flatMap(row => validateLine(row,payroll.rows).map(message => ({ id: row.id, message })));
   if (!payroll.rows.length) errors.push({message:'Import CTS hours before review'});
+  for (const id of new Set(payroll.rows.map(r=>r.workerId).filter(Boolean))) {
+    if (payroll.rows.filter(r=>r.workerId===id).reduce((s,r)=>s+calculateLine(r).physicalHours,0)>168) errors.push({message:'Combined worker hours across projects exceed 168'});
+  }
   if (payroll.adjustments.some(a => !a.confirmed || !valid(a.amount))) errors.push({message:'Confirm all CTS invoice adjustments'});
   const total = summary(payroll.rows,payroll.adjustments).totalBilling;
   if (payroll.sourceTotal != null && total !== productCents(payroll.sourceTotal) && !payroll.reconciliationReason?.trim()) errors.push({message:'Invoice total differs from CTS: explain reconciliation'});

@@ -7,8 +7,11 @@ const approved = payroll => {
   if (!['Approved','Exported','Paid'].includes(payroll.status)) throw new Error('Approve this payroll before exporting.');
   if (validatePayroll(payroll).length) throw new Error('Resolve critical payroll exceptions before exporting.');
 };
-export function gustoCsv(payroll, template) {
+export function gustoCsv(payroll, template, originalTemplateText) {
   approved(payroll);
+  // Read tax identifiers only while generating the download, never into state.
+  const original = originalTemplateText ? Papa.parse(originalTemplateText,{header:true,skipEmptyLines:'greedy'}) : null;
+  if (original?.errors.length) throw new Error('Invalid original Gusto template.');
   const selected = payroll.rows.filter(r => r.employmentType === '1099');
   if (!selected.length) throw new Error('This payroll has no 1099 contractors. W2 requires the employee payroll workflow.');
   const grouped = new Map();
@@ -32,7 +35,9 @@ export function gustoCsv(payroll, template) {
     const gustoRegular = productCents(hours,rows[0].payRate);
     if (gustoRegular !== regular) throw new Error('Grouped Gusto rounding differs from payroll. Review assignments.');
     exported += gustoRegular+flat+bonus+reimbursement;
-    const record = { ...person, 'ssn/ein':'', hourly_rate:rows[0].payRate,hours,flat_amount:(flat/100).toFixed(2),bonus:(bonus/100).toFixed(2),reimbursement:(reimbursement/100).toFixed(2),tips:'',cash_tips:'',invoice_number:`CONCEPT-${payroll.weekEnding}`,
+    const originals=original?.data.filter(p=>p.worker_code===person.worker_code) || [];
+    if (original && originals.length!==1) throw new Error('Original Gusto identifier is missing or ambiguous.');
+    const record = { ...person, 'ssn/ein':originals[0]?.['ssn/ein'] || '', hourly_rate:rows[0].payRate,hours,flat_amount:(flat/100).toFixed(2),bonus:(bonus/100).toFixed(2),reimbursement:(reimbursement/100).toFixed(2),tips:'',cash_tips:'',invoice_number:`CONCEPT-${payroll.weekEnding}`,
       note:rows.map(r => `${r.project}: OT ${r.overtime}h; DT ${r.doubleTime}h`).join('; ') };
     records.push(GUSTO_HEADERS.map(key => record[key] ?? ''));
   }
