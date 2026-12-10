@@ -13,6 +13,7 @@
   "dependencies": {
     "@supabase/supabase-js": "^2.101.1",
     "@tailwindcss/vite": "^4.2.2",
+    "concept-excel-reader": "npm:read-excel-file@9.3.18",
     "docx": "9.5.1",
     "framer-motion": "^12.38.0",
     "jszip": "3.10.1",

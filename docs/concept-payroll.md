@@ -11,11 +11,17 @@ responsive navigation. AdminRoute requires an administrative session. Existing
 payroll uses assignment compensation snapshots, CTS report RPCs and payroll
 draft lines; invoices use separate snapshot records and PDF generation.
 
-Concept reads workers and placed CTS assignments but writes only `concept_*`
-tables. Weekly values are immutable snapshots after approval. Draft versions
-use optimistic concurrency. Rates resolve project → worker → weekly override.
-No original files or tax identifiers are retained. Gusto templates exist only
-in component memory; their tax identifier column is discarded at import.
+Concept reads worker names and placed CTS assignment compensation but writes only
+`concept_*` tables. It uses `concept_can_access()`: an existing dedicated payroll
+permission takes precedence; older installations without that column retain the
+existing supervisor permission. Navigation and page access use the same RPC.
+Weekly values are immutable snapshots after review; reopening requires a reason.
+Draft versions use optimistic concurrency and serialized autosave. Rates resolve
+project → worker/assignment → weekly override. Original files are never uploaded.
+Gusto tax identifiers are omitted from parsed state and all persisted payloads.
+The selected original CSV File exists only in memory and is reread during export
+to preserve its original identifiers in the administrator's downloaded CSV.
+Reloading requires importing the Gusto template again. No payment API is called.
 
 ## Implementation phases
 
@@ -25,3 +31,118 @@ in component memory; their tax identifier column is discarded at import.
 4. Export: original Gusto headers and independent CTS invoice download.
 5. Persistence: isolated migration, audited state transitions and tests.
 6. Verification: historical reconciliation, build and preview readiness.
+
+## Database installation
+
+Migration: `supabase/migrations/20261210010148_concept_payroll_workspace.sql`.
+Apply it to an isolated test Supabase project before enabling the preview.
+It has not been applied to the production database. It adds four RLS-protected
+tables (`concept_payrolls`, `concept_aliases`, `concept_defaults`, `concept_audit`)
+and private validation/audit triggers. It does not update existing rows or tables.
+Anonymous users have no access. Authenticated administrators cannot edit or
+delete audit entries. Server triggers independently validate approval inputs,
+state transitions, source reconciliation, deductions, exclusions and totals.
+The only security-definer function appends audit records in an unexposed schema.
+This migration was executed and exercised in isolated embedded Postgres (PGlite).
+Hosted Supabase advisors and PostgREST integration still need a test project.
+
+## Supported workflows and limits
+
+- Import the original CTS two-header XLSX/CSV format. Multi-sheet files must
+  contain exactly one CTS report, and its Week Ending must match the draft.
+- Exact normalized names and confirmed aliases may match automatically. Partial
+  names are suggestions only. Multiple current assignments leave pay terms
+  unresolved instead of selecting one arbitrarily.
+- Every payment-affecting edit clears payment, billing and W2 confirmations.
+  Weekly hours remain in the source categories; changes need an explanation.
+- Per diem supports none, explicit hourly eligibility, explicit daily eligibility,
+  fixed amounts and an override including zero. No days are inferred from hours.
+- Explicitly exclude a CTS worker from UTS payroll with a reason to preserve their
+  invoice billing without exporting a payment. Such exclusions require review.
+- Service fees are explicit additional monetary amounts per assignment/week.
+  CTS REG bill rates already include their regular fee; source OT fee amounts are
+  preserved separately. No fee, multiplier or per diem policy is applied globally.
+- Project and worker defaults are explicit saves for future drafts. Existing
+  historical snapshots do not change when defaults or assignment rates change.
+- Gusto exports only participating 1099 contractors, with exact original headers
+  and identifier matching. It groups multiple projects only when rates agree and
+  rounding reconciles. W2 employee submission, tax withholding and employer cost
+  calculation remain in the established external employee payroll workflow.
+- Positive deductions block approval/export until their external treatment is
+  confirmed and implemented. They are never encoded as negative reimbursements.
+- CSV invoice downloads are independent from existing UTS invoice records and
+  never send an invoice. No payment or automatic Paid transition occurs.
+- Reimport into a populated draft is blocked to prevent silent edit loss. Correct
+  rows explicitly; file replacement/version comparison is a future enhancement.
+- One Concept payroll per Sunday Week Ending. Reopen the saved version to revise.
+
+## Historical validation: Week Ending 2026-11-29
+
+`weekly breakdown 1129.xlsx` is final UTS payroll; the original
+`UTS WK END 11-29-2026 (1).xlsx` is CTS hours/billing. `WEEKLY BREAKDOWN (3).xlsx`
+contains multiple weeks; its `11292026` sheet reconciles to the standalone file.
+The duplicate `Copy of 11292026` is not imported as another payroll. Its December
+draft and other historical sheets are not treated as November hours.
+
+| Control                                 |                        Result |
+| --------------------------------------- | ----------------------------: |
+| UTS workers                             |                            36 |
+| UTS REG / OT / physical hours           |      1,141.75 / 80 / 1,221.75 |
+| CTS REG / OT hours                      |                 1,169.75 / 80 |
+| Calculated gross payable                |                    $48,032.75 |
+| Historical total cost                   |                    $48,133.25 |
+| Unexplained W2 cost difference          |                       $100.50 |
+| Per diem / extras / deductions          | $7,677.50 / $1,544.00 / $0.00 |
+| CTS invoice, including footer charges   |                    $53,742.00 |
+| CTS invoice reconciliation difference   |                         $0.00 |
+| Worker payment arithmetic discrepancies |                             0 |
+
+The W2 payable is $1,319.50 while its cost cell is a hardcoded $1,420.00; its
+meaning is unconfirmed. The engine keeps gross pay separate from employer cost
+and does not force a match. CTS includes two workers absent from UTS payroll:
+one 28-hour/$952 billing row and one zero-hour row. The UTS invoice summary is
+$52,790, exactly $952 below CTS. This exclusion needs administrator confirmation;
+Concept does not silently omit a source worker.
+
+The source has $400 of additional OT service fees and $2,100 of separate footer
+per diem charges. Gaylor per diem formulas apply $10 × (REG + OT) only to workers
+explicitly flagged eligible, including the Lafayette assignments in this sample.
+Other manual amounts are retained as historical values without inferring days.
+Extras of $1,444 and $100 coexist with prior-week pending-payment notes; their
+categorization needs confirmation before a new payment, even though arithmetic
+matches. Ten CTS/name associations and ten 1099/Gusto name associations need
+manual confirmation when using exact normalization alone. Suggestions in the
+reconciliation report are explicitly unconfirmed.
+
+Validation reproduces supplied pay arithmetic using historical rates, 1.5 OT,
+per diem amounts and adjustments. It does not establish eligibility, bank
+payment status, W2 net pay or the correctness of prior-week adjustments.
+The detailed worker-level reports are generated outside Git with:
+
+```sh
+node scripts/reconcile-concept-payroll.mjs CTS.xlsx UTS.xlsx Gusto.csv /private/output [sheet]
+```
+
+## Checks
+
+`node --test` includes synthetic engine/export/import coverage and a real isolated
+Postgres migration test. The latter checks RLS denial, dedicated permission
+precedence, optimistic conflicts, server validation, immutable reviewed/approved
+snapshots, explicit Paid, reasoned reopening, payload allowlists and audit access.
+
+`scripts/verify-concept-ui.mjs` uses synthetic auth/API responses against a local
+Vite instance configured with `VITE_SUPABASE_URL=https://concept-preview.invalid`
+and a synthetic anon key. It exercises import → edit → review → approve → Gusto
+download → CTS invoice download → reopen → autosave → reload, and checks layouts
+at 1194×834, 834×1194 and 390×844. It does not submit real payroll or write to a
+hosted database. Supply `UTS_PLAYWRIGHT_MODULE` and `UTS_CHROME_PATH` as needed.
+
+The production build passes, with existing large-chunk/docx browser warnings.
+Only App routing and the new navigation item touch shared application code;
+Weekly Payroll and existing invoice implementations are unchanged.
+
+The original XLSX reader (9.3.5) has a known failure for files without shared
+strings. Concept uses the separately pinned `concept-excel-reader` npm alias
+(9.3.18), which contains the upstream fix. Existing imports keep their original
+reader version. The UI regression fixture deliberately uses inline strings to
+exercise that case. See the [upstream issue](https://github.com/catamphetamine/read-excel-file/issues/124).

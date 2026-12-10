@@ -70,46 +70,50 @@ using ((select public.concept_can_access()));
 create function concept_private.validate_payroll(p jsonb) returns void
 language plpgsql security invoker set search_path = '' as $$
 declare r jsonb; a jsonb; k text; n numeric; pd numeric; pay numeric; bill numeric;
-  billing numeric := 0; seen text[] := '{}'; key text;
+  billing numeric := 0; seen text[] := '{}'; key text; included boolean;
 begin
   if jsonb_typeof(p->'rows') is distinct from 'array' or jsonb_array_length(p->'rows') = 0 then
     raise exception 'Import CTS hours first';
   end if;
   for r in select value from jsonb_array_elements(p->'rows') loop
-    if coalesce(r->>'workerId','') = '' or not exists(select 1 from public.workers where id=(r->>'workerId')::uuid)
-       or coalesce(btrim(r->>'project'),'') = '' or coalesce(r->>'employmentType','') not in ('1099','W2') then
+    included:=coalesce((r->>'paymentIncluded')::boolean,true);
+    if (included and (coalesce(r->>'workerId','') = '' or not exists(select 1 from public.workers where id=(r->>'workerId')::uuid)
+       or coalesce(r->>'employmentType','') not in ('1099','W2'))) or coalesce(btrim(r->>'project'),'') = '' then
       raise exception 'Resolve worker, project and employment type';
     end if;
-    key := (r->>'workerId') || ':' || (r->>'project');
+    if not included and (coalesce(btrim(r->>'sourceName'),'')='' or length(coalesce(btrim(r->>'paymentExclusionReason'),''))<5) then raise exception 'Explain payroll exclusion'; end if;
+    key := coalesce(nullif(r->>'workerId',''),r->>'sourceName') || ':' || (r->>'project');
     if key=any(seen) then raise exception 'Duplicate worker/project'; end if;
     seen := array_append(seen,key);
-    foreach k in array array['regular','overtime','doubleTime','payRate','billRate','extras','deductions','serviceFee','billPerDiem','billAdjustment'] loop
+    foreach k in array array['regular','overtime','doubleTime','billRate','extras','deductions','serviceFee','billPerDiem','billAdjustment'] loop
       if coalesce(r->>k,'') !~ '^\d+(\.\d{1,6})?$' then raise exception 'Invalid or missing numeric input: %',k; end if;
     end loop;
-    if (r->>'payRate')::numeric <= 0 or (r->>'billRate')::numeric <= 0 or
+    if included and (coalesce(r->>'payRate','') !~ '^\d+(\.\d{1,6})?$' or coalesce(nullif(r->>'payRate',''),'0')::numeric <= 0) then raise exception 'Missing pay rate'; end if;
+    if (r->>'billRate')::numeric <= 0 or
        (r->>'regular')::numeric+(r->>'overtime')::numeric+(r->>'doubleTime')::numeric > 168 then
       raise exception 'Invalid hours or rates';
     end if;
     foreach k in array array['otMultiplier','otBillRate'] loop
-      if (r->>'overtime')::numeric > 0 and
+      if (included or k='otBillRate') and (r->>'overtime')::numeric > 0 and
         (coalesce(r->>k,'') !~ '^\d+(\.\d{1,6})?$' or coalesce(nullif(r->>k,''),'0')::numeric <= 0) then raise exception 'Missing overtime rate'; end if;
     end loop;
     foreach k in array array['dtMultiplier','dtBillRate'] loop
-      if (r->>'doubleTime')::numeric > 0 and
+      if (included or k='dtBillRate') and (r->>'doubleTime')::numeric > 0 and
         (coalesce(r->>k,'') !~ '^\d+(\.\d{1,6})?$' or coalesce(nullif(r->>k,''),'0')::numeric <= 0) then raise exception 'Missing double time rate'; end if;
     end loop;
     if coalesce((r->>'billingConfirmed')::boolean,false) is not true or coalesce((r->>'paymentConfirmed')::boolean,false) is not true then
       raise exception 'Confirm payment and billing rules';
     end if;
-    if r->>'employmentType'='W2' and coalesce((r->>'w2Reviewed')::boolean,false) is not true then raise exception 'Review W2 separately'; end if;
-    if r->>'employmentType'='1099' and coalesce(r->>'gustoCode','')='' then raise exception 'Missing Gusto identifier'; end if;
-    if (r->>'deductions')::numeric > 0 then raise exception 'Deduction treatment is unresolved'; end if;
+    if included and r->>'employmentType'='W2' and coalesce((r->>'w2Reviewed')::boolean,false) is not true then raise exception 'Review W2 separately'; end if;
+    if included and r->>'employmentType'='1099' and coalesce(r->>'gustoCode','')='' then raise exception 'Missing Gusto identifier'; end if;
+    if included and (r->>'deductions')::numeric > 0 then raise exception 'Deduction treatment is unresolved'; end if;
     foreach k in array array['regular','overtime','doubleTime'] loop
       if r->'sourceHours'->>k is null then raise exception 'Missing source hours'; end if;
       if (r->>k)::numeric is distinct from (r->'sourceHours'->>k)::numeric and coalesce(btrim(r->>'hoursReason'),'')='' then raise exception 'Explain CTS hours override'; end if;
     end loop;
-    if coalesce(r->>'perDiemType','') not in ('none','hourly','daily','fixed') then raise exception 'Missing per diem type'; end if;
-    if coalesce(r->>'perDiemOverride','')<>'' then
+    if included and coalesce(r->>'perDiemType','') not in ('none','hourly','daily','fixed') then raise exception 'Missing per diem type'; end if;
+    if not included then pd:=0;
+    elsif coalesce(r->>'perDiemOverride','')<>'' then
       if r->>'perDiemOverride' !~ '^\d+(\.\d{1,6})?$' then raise exception 'Invalid per diem override'; end if;
       pd:=round((r->>'perDiemOverride')::numeric*100);
     elsif r->>'perDiemType'='none' then pd:=0;
@@ -121,14 +125,14 @@ begin
       if coalesce(r->>k,'') !~ '^\d+(\.\d{1,6})?$' or coalesce(r->>'perDiemRate','') !~ '^\d+(\.\d{1,6})?$' then raise exception 'Missing per diem inputs'; end if;
       pd:=round((r->>k)::numeric*(r->>'perDiemRate')::numeric*100);
     end if;
-    pay:=round((r->>'regular')::numeric*(r->>'payRate')::numeric*100)+pd+round((r->>'extras')::numeric*100);
+    pay:=case when included then round((r->>'regular')::numeric*(r->>'payRate')::numeric*100)+pd+round((r->>'extras')::numeric*100) else 0 end;
     bill:=round((r->>'regular')::numeric*(r->>'billRate')::numeric*100)+round((r->>'serviceFee')::numeric*100)+round((r->>'billPerDiem')::numeric*100)+round((r->>'billAdjustment')::numeric*100);
     if (r->>'overtime')::numeric>0 then
-      pay:=pay+round((r->>'overtime')::numeric*(r->>'payRate')::numeric*(r->>'otMultiplier')::numeric*100);
+      if included then pay:=pay+round((r->>'overtime')::numeric*(r->>'payRate')::numeric*(r->>'otMultiplier')::numeric*100); end if;
       bill:=bill+round((r->>'overtime')::numeric*(r->>'otBillRate')::numeric*100);
     end if;
     if (r->>'doubleTime')::numeric>0 then
-      pay:=pay+round((r->>'doubleTime')::numeric*(r->>'payRate')::numeric*(r->>'dtMultiplier')::numeric*100);
+      if included then pay:=pay+round((r->>'doubleTime')::numeric*(r->>'payRate')::numeric*(r->>'dtMultiplier')::numeric*100); end if;
       bill:=bill+round((r->>'doubleTime')::numeric*(r->>'dtBillRate')::numeric*100);
     end if;
     if pay<0 or bill<0 then raise exception 'Unexpected negative amount'; end if;
@@ -158,7 +162,7 @@ begin
   end loop;
   for r in select value from jsonb_array_elements(new.payload->'rows') loop
     for k in select jsonb_object_keys(r) loop
-      if k<>all(array['id','workerId','sourceName','sourceRow','project','employmentType','regular','overtime','doubleTime','payRate','billRate','otBillRate','dtBillRate','otMultiplier','dtMultiplier','perDiemType','perDiemRate','eligibleHours','eligibleDays','fixedPerDiem','perDiemOverride','extras','deductions','serviceFee','billPerDiem','billAdjustment','payFrom','notes','hoursReason','billingReason','gustoCode','paymentConfirmed','billingConfirmed','w2Reviewed','sourceHours','sourceBilling','sourceNotes']) then raise exception 'Unknown payroll row field'; end if;
+      if k<>all(array['id','workerId','paymentIncluded','paymentExclusionReason','sourceName','sourceRow','project','employmentType','regular','overtime','doubleTime','payRate','billRate','otBillRate','dtBillRate','otMultiplier','dtMultiplier','perDiemType','perDiemRate','eligibleHours','eligibleDays','fixedPerDiem','perDiemOverride','extras','deductions','serviceFee','billPerDiem','billAdjustment','payFrom','notes','hoursReason','billingReason','gustoCode','paymentConfirmed','billingConfirmed','w2Reviewed','sourceHours','sourceBilling','sourceNotes']) then raise exception 'Unknown payroll row field'; end if;
       if jsonb_typeof(r->k) in ('object','array') and k<>'sourceHours' then raise exception 'Nested payroll field is not allowed'; end if;
     end loop;
     if r->'sourceHours' is not null then
@@ -211,7 +215,7 @@ declare k text;
 begin
   if jsonb_typeof(new.terms) is distinct from 'object' then raise exception 'Invalid defaults'; end if;
   for k in select jsonb_object_keys(new.terms) loop
-    if k<>all(array['payRate','otMultiplier','dtMultiplier','perDiemType','perDiemRate','employmentType','billRate','otBillRate','dtBillRate'])
+    if k<>all(array['payRate','otMultiplier','dtMultiplier','perDiemType','perDiemRate','fixedPerDiem','employmentType','billRate','otBillRate','dtBillRate'])
       or jsonb_typeof(new.terms->k) not in ('string','number') then raise exception 'Unknown defaults field'; end if;
   end loop;
   new.updated_at:=now(); return new;

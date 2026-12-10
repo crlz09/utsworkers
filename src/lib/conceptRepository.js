@@ -1,40 +1,124 @@
-import { supabase } from './supabase';
-import { nameKey } from './conceptImport.js';
+import { supabase } from "./supabase";
+import { nameKey } from "./conceptImport.js";
 
-const unwrap = result => { if (result.error) throw result.error; return result.data; };
-export async function conceptAccess() { return unwrap(await supabase.rpc('concept_can_access')); }
+const unwrap = (result) => {
+  if (result.error) throw result.error;
+  return result.data;
+};
+export async function conceptAccess() {
+  return unwrap(await supabase.rpc("concept_can_access"));
+}
 export async function loadConceptDirectory() {
   const results = await Promise.all([
-    supabase.from('workers').select('id,name').order('name'),
-    supabase.from('cts_job_candidates').select('worker_id,cts_job_id,payment_type,rate_snapshot,per_diem_snapshot').eq('hiring_mode','owned').eq('candidate_status','placed'),
-    supabase.from('concept_aliases').select('source_key,worker_id'),
-    supabase.from('concept_defaults').select('scope,scope_key,terms'),
-    supabase.from('concept_payrolls').select('id,week_ending,status,version,updated_at').order('week_ending',{ascending:false}),
+    supabase.from("workers").select("id,name").order("name"),
+    supabase
+      .from("cts_job_candidates")
+      .select(
+        "worker_id,cts_job_id,payment_type,rate_snapshot,per_diem_snapshot",
+      )
+      .eq("hiring_mode", "owned")
+      .eq("candidate_status", "placed"),
+    supabase.from("concept_aliases").select("source_key,worker_id"),
+    supabase.from("concept_defaults").select("scope,scope_key,terms"),
+    supabase
+      .from("concept_payrolls")
+      .select("id,week_ending,status,version,updated_at")
+      .order("week_ending", { ascending: false }),
   ]);
-  const [workers,assignments,aliases,defaults,history] = results.map(unwrap);
-  return {workers,assignments,aliases,defaults,history};
+  const [workers, assignments, aliases, defaults, history] =
+    results.map(unwrap);
+  return { workers, assignments, aliases, defaults, history };
 }
 export function fromRecord(record) {
-  return { ...record.payload,id:record.id,weekEnding:record.week_ending,status:record.status,version:record.version };
+  return {
+    ...record.payload,
+    id: record.id,
+    weekEnding: record.week_ending,
+    status: record.status,
+    version: record.version,
+  };
 }
 export async function loadConceptPayroll(id) {
-  return fromRecord(unwrap(await supabase.from('concept_payrolls').select('*').eq('id',id).single()));
+  return fromRecord(
+    unwrap(
+      await supabase.from("concept_payrolls").select("*").eq("id", id).single(),
+    ),
+  );
 }
-export async function saveConceptPayroll(doc, version, reason = '') {
-  const payload = { rows:doc.rows,adjustments:doc.adjustments,sourceTotal:doc.sourceTotal,reconciliationReason:doc.reconciliationReason || '' };
-  const values = { id:doc.id,week_ending:doc.weekEnding,status:doc.status,payload,change_reason:reason };
-  if (version == null) return fromRecord(unwrap(await supabase.from('concept_payrolls').insert(values).select().single()));
-  const result = await supabase.from('concept_payrolls').update(values).eq('id',doc.id).eq('version',version).select().maybeSingle();
+export async function saveConceptPayroll(doc, version, reason = "") {
+  const payload = {
+    rows: doc.rows,
+    adjustments: doc.adjustments,
+    sourceTotal: doc.sourceTotal,
+    reconciliationReason: doc.reconciliationReason || "",
+  };
+  const values = {
+    id: doc.id,
+    week_ending: doc.weekEnding,
+    status: doc.status,
+    payload,
+    change_reason: reason,
+  };
+  if (version == null)
+    return fromRecord(
+      unwrap(
+        await supabase
+          .from("concept_payrolls")
+          .insert(values)
+          .select()
+          .single(),
+      ),
+    );
+  const result = await supabase
+    .from("concept_payrolls")
+    .update(values)
+    .eq("id", doc.id)
+    .eq("version", version)
+    .select()
+    .maybeSingle();
   const data = unwrap(result);
-  if (!data) throw new Error('This payroll changed in another session. Reload the saved payroll before continuing.');
+  if (!data)
+    throw new Error(
+      "This payroll changed in another session. Reload the saved payroll before continuing.",
+    );
   return fromRecord(data);
 }
-export async function rememberAlias(name,workerId) {
-  unwrap(await supabase.from('concept_aliases').upsert({source_key:nameKey(name),worker_id:workerId},{onConflict:'source_key'}));
+export async function rememberAlias(name, workerId) {
+  unwrap(
+    await supabase
+      .from("concept_aliases")
+      .upsert(
+        { source_key: nameKey(name), worker_id: workerId },
+        { onConflict: "source_key" },
+      ),
+  );
 }
-export async function saveDefaults(scope,key,terms) {
-  unwrap(await supabase.from('concept_defaults').upsert({scope,scope_key:key,terms},{onConflict:'scope,scope_key'}));
+export async function rememberGustoLink(code, workerId) {
+  unwrap(
+    await supabase
+      .from("concept_aliases")
+      .upsert(
+        { source_key: `gusto:${code}`, worker_id: workerId },
+        { onConflict: "source_key" },
+      ),
+  );
+}
+export async function saveDefaults(scope, key, terms) {
+  unwrap(
+    await supabase
+      .from("concept_defaults")
+      .upsert(
+        { scope, scope_key: key, terms },
+        { onConflict: "scope,scope_key" },
+      ),
+  );
 }
 export async function payrollAudit(id) {
-  return unwrap(await supabase.from('concept_audit').select('id,actor,created_at,action,old_value,new_value,reason').eq('payroll_id',id).order('created_at',{ascending:false}));
+  return unwrap(
+    await supabase
+      .from("concept_audit")
+      .select("id,actor,created_at,action,old_value,new_value,reason")
+      .eq("payroll_id", id)
+      .order("created_at", { ascending: false }),
+  );
 }
