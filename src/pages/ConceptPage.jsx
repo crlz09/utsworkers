@@ -31,6 +31,7 @@ import {
 } from "../lib/conceptExport";
 import {
   conceptAccess,
+  discardConceptPayroll,
   loadConceptDirectory,
   loadConceptPayroll,
   payrollAudit,
@@ -390,6 +391,7 @@ export default function ConceptPage() {
     versions = useRef(new Map()),
     saved = useRef(new Map()),
     blocked = useRef(false),
+    generation = useRef(0),
     current = useRef(doc);
   const ctsInput = useRef(null),
     gustoInput = useRef(null),
@@ -421,7 +423,9 @@ export default function ConceptPage() {
     };
   }, [access?.user?.id]);
   function persist(snapshot, reason = "") {
+    const startedGeneration = generation.current;
     const job = queue.current.then(async () => {
+      if (startedGeneration !== generation.current) return snapshot;
       if (blocked.current)
         throw new Error(
           "Saving stopped after a conflict or error. Reload the saved payroll before continuing.",
@@ -457,6 +461,7 @@ export default function ConceptPage() {
       return record;
     });
     queue.current = job.catch((e) => {
+      if (startedGeneration !== generation.current) return;
       blocked.current = true;
       setSaveState("Save failed");
       setError(e.message);
@@ -466,13 +471,14 @@ export default function ConceptPage() {
   useEffect(() => {
     if (
       busy ||
+      blocked.current ||
       !doc ||
       doc.status !== "Draft" ||
       saved.current.get(doc.id) === fingerprint(doc)
     )
       return;
     const timer = setTimeout(() => {
-      void persist(doc).catch(() => {});
+      if (current.current?.id === doc.id) void persist(doc).catch(() => {});
     }, 700);
     return () => clearTimeout(timer);
     // persist serializes writes and reads versions from refs.
@@ -588,6 +594,53 @@ export default function ConceptPage() {
     setSelected(null);
     setSaveState("Saved");
     setAudit(await payrollAudit(id));
+  }
+  async function cancelWorkspace() {
+    const active = current.current;
+    const discard = active?.status === "Draft";
+    if (
+      discard &&
+      !window.confirm(
+        "Discard this draft and clear the workspace? It will be removed from Payroll History. Its audit trail is retained.",
+      )
+    )
+      return;
+    generation.current += 1;
+    current.current = null;
+    await queue.current;
+    try {
+      if (discard && versions.current.has(active.id)) {
+        await discardConceptPayroll(active.id, versions.current.get(active.id));
+        versions.current.delete(active.id);
+        saved.current.delete(active.id);
+        setDirectory((d) => ({
+          ...d,
+          history: d.history.filter((h) => h.id !== active.id),
+        }));
+      }
+    } catch (e) {
+      current.current = active;
+      blocked.current = true;
+      setSaveState("Discard failed");
+      throw e;
+    }
+    setDoc(null);
+    setTemplate([]);
+    gustoFile.current = null;
+    setSelected(null);
+    setAudit([]);
+    setQuery("");
+    setProject("");
+    setType("");
+    setExceptionsOnly(false);
+    setGroup(true);
+    blocked.current = false;
+    setSaveState("No draft selected");
+    setNotice(
+      discard
+        ? "Draft discarded. Workspace cleared."
+        : "Workspace cleared. Saved payrolls remain in Payroll History.",
+    );
   }
   async function createPayroll() {
     if (doc && !blocked.current) await persist(doc);
@@ -842,6 +895,10 @@ export default function ConceptPage() {
         <button disabled={busy} onClick={() => gustoInput.current.click()}>
           <Upload size={16} />
           Import Gusto Template
+        </button>
+        <button disabled={busy} onClick={() => run(cancelWorkspace)}>
+          <X size={16} />
+          Cancel
         </button>
         <input
           hidden

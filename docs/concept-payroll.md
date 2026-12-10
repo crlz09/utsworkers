@@ -102,6 +102,15 @@ isolated database. Existing production administrative permissions are unchanged.
 - Reimport into a populated draft is blocked to prevent silent edit loss. Correct
   rows explicitly; file replacement/version comparison is a future enhancement.
 - One Concept payroll per Sunday Week Ending. Reopen the saved version to revise.
+- Cancel clears the workspace, imported Gusto template and filters. For a Draft,
+  it confirms discard, stops pending autosaves, waits for an in-flight save and
+  atomically marks that saved draft Cancelled using its current version. Cancelled
+  drafts are hidden from Payroll History, cannot be edited/exported/reopened and
+  do not occupy the week; a new draft can be started for that same week. Original
+  snapshots and the cancellation event remain in the immutable audit trail.
+  For Reviewed, Approved, Exported or Paid payrolls, Cancel only closes the screen
+  and preserves the saved payroll. A failed/conflicting discard leaves the draft
+  visible and requires reloading instead of silently dropping work.
 
 ## Historical validation: Week Ending 2026-11-29
 
@@ -197,6 +206,14 @@ The production migration only adds Concept tables/functions/policies. Its
 authenticated draft-save, versioning, audit and invalid-review smoke test ran
 inside a transaction that was rolled back; no test payrolls remained. Supabase
 security advisors reported no findings for the new Concept objects.
+
+`20261210020401_concept_cancel_draft.sql` adds the terminal Cancelled state and
+replaces week uniqueness with a partial index over active payrolls. Its guard
+permits discard only from Draft and keeps the cancelled audit snapshot immutable.
+No existing payroll records are deleted by this migration. Browser regression
+checks cover confirmation dismissal, pending-edit cancellation, an in-flight
+autosave, history filtering after reload, restarting the same week and safely
+closing an approved/exported payroll without discarding it.
 
 The original XLSX reader (9.3.5) has a known failure for files without shared
 strings. Concept uses the separately pinned `concept-excel-reader` npm alias

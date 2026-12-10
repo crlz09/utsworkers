@@ -23,6 +23,7 @@ export async function loadConceptDirectory() {
     supabase
       .from("concept_payrolls")
       .select("id,week_ending,status,version,updated_at")
+      .neq("status", "Cancelled")
       .order("week_ending", { ascending: false }),
   ]);
   const [workers, assignments, aliases, defaults, history] =
@@ -41,7 +42,12 @@ export function fromRecord(record) {
 export async function loadConceptPayroll(id) {
   return fromRecord(
     unwrap(
-      await supabase.from("concept_payrolls").select("*").eq("id", id).single(),
+      await supabase
+        .from("concept_payrolls")
+        .select("*")
+        .eq("id", id)
+        .neq("status", "Cancelled")
+        .single(),
     ),
   );
 }
@@ -92,6 +98,25 @@ export async function rememberAlias(name, workerId) {
         { onConflict: "source_key" },
       ),
   );
+}
+export async function discardConceptPayroll(id, version) {
+  const data = unwrap(
+    await supabase
+      .from("concept_payrolls")
+      .update({
+        status: "Cancelled",
+        change_reason: "Draft discarded by administrator",
+      })
+      .eq("id", id)
+      .eq("version", version)
+      .eq("status", "Draft")
+      .select("id")
+      .maybeSingle(),
+  );
+  if (!data)
+    throw new Error(
+      "This draft changed in another session. Reload the saved payroll before discarding it.",
+    );
 }
 export async function rememberGustoLink(code, workerId) {
   unwrap(

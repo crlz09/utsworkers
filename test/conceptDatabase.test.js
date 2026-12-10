@@ -30,6 +30,15 @@ test("Concept migration: RLS, server validation, concurrency, lifecycle and appe
       ),
     );
     await db.exec(
+      await fs.readFile(
+        new URL(
+          "../supabase/migrations/20261210020401_concept_cancel_draft.sql",
+          import.meta.url,
+        ),
+        "utf8",
+      ),
+    );
+    await db.exec(
       `set role authenticated;select set_config('request.jwt.claim.sub','${admin}',false);`,
     );
     assert.equal(
@@ -121,6 +130,12 @@ test("Concept migration: RLS, server validation, concurrency, lifecycle and appe
     await db.query(
       "update concept_payrolls set status='Approved' where id=$1",
       [id],
+    );
+    await assert.rejects(
+      db.query("update concept_payrolls set status='Cancelled' where id=$1", [
+        id,
+      ]),
+      /Invalid payroll state/,
     );
     assert.ok(
       (await db.query("select approved_at from concept_payrolls")).rows[0]
@@ -237,6 +252,68 @@ test("Concept migration: RLS, server validation, concurrency, lifecycle and appe
     await assert.rejects(
       db.query("select concept_private.validate_payroll($1)", [external]),
       /Explain payroll exclusion/,
+    );
+    const version = (
+      await db.query("select version from concept_payrolls where id=$1", [id])
+    ).rows[0].version;
+    assert.equal(
+      (
+        await db.query(
+          "update concept_payrolls set status='Cancelled' where id=$1 and version=$2 returning id",
+          [id, version - 1],
+        )
+      ).rows.length,
+      0,
+    );
+    await db.query(
+      "update concept_payrolls set status='Cancelled',change_reason='Draft discarded by administrator' where id=$1 and version=$2",
+      [id, version],
+    );
+    assert.deepEqual(
+      (await db.query("select payload from concept_payrolls where id=$1", [id]))
+        .rows[0].payload,
+      payload,
+    );
+    assert.ok(
+      (
+        await db.query(
+          "select * from concept_audit where payroll_id=$1 and new_value->>'status'='Cancelled'",
+          [id],
+        )
+      ).rows.length === 1,
+    );
+    await assert.rejects(
+      db.query(
+        "update concept_payrolls set status='Draft',change_reason='Attempted restore' where id=$1",
+        [id],
+      ),
+      /Discarded payroll is immutable/,
+    );
+    const replacement = crypto.randomUUID();
+    await db.query(
+      "insert into concept_payrolls(id,week_ending,payload) values ($1,$2,$3)",
+      [
+        replacement,
+        "2026-11-29",
+        {
+          rows: [],
+          adjustments: [],
+          sourceTotal: null,
+          reconciliationReason: "",
+        },
+      ],
+    );
+    await db.query(
+      "update concept_payrolls set status='Cancelled' where id=$1",
+      [replacement],
+    );
+    assert.equal(
+      (
+        await db.query(
+          "select * from concept_payrolls where status<>'Cancelled'",
+        )
+      ).rows.length,
+      0,
     );
     await db.exec(
       `select set_config('request.jwt.claim.sub','${outsider}',false);`,

@@ -23,6 +23,9 @@ const drafts = new Map(),
   events = [],
   errors = [],
   writes = [];
+let delayNextDraftSave = false,
+  releaseDraftSave,
+  draftSaveStarted;
 const browser = await chromium.launch({
   headless: true,
   ...(process.env.UTS_CHROME_PATH
@@ -95,17 +98,27 @@ await ctx.route("https://concept-preview.invalid/**", async (route) => {
   if (table === "concept_payrolls") {
     if (req.method() === "POST" || req.method() === "PATCH") {
       const data = req.postDataJSON(),
-        old = drafts.get(data.id);
+        id = data.id || url.searchParams.get("id")?.replace(/^eq\./, ""),
+        old = drafts.get(id);
       if (old) {
         assert.equal(url.searchParams.get("version"), `eq.${old.version}`);
         if (old.status !== "Draft") assert.deepEqual(data.payload, old.payload);
       }
+      if (delayNextDraftSave && data.payload && data.status === "Draft") {
+        delayNextDraftSave = false;
+        draftSaveStarted();
+        await new Promise((resolve) => {
+          releaseDraftSave = resolve;
+        });
+      }
       const saved = {
+        ...old,
         ...data,
+        id,
         version: (old?.version || 0) + 1,
         updated_at: new Date().toISOString(),
       };
-      drafts.set(data.id, saved);
+      drafts.set(id, saved);
       writes.push(saved.status);
       events.unshift({
         id: uuid(100 + events.length),
@@ -120,7 +133,13 @@ await ctx.route("https://concept-preview.invalid/**", async (route) => {
     }
     const id = url.searchParams.get("id")?.replace(/^eq\./, "");
     if (id) return send(drafts.get(id));
-    return send([...drafts.values()]);
+    return send(
+      [...drafts.values()].filter(
+        (d) =>
+          url.searchParams.get("status") !== "neq.Cancelled" ||
+          d.status !== "Cancelled",
+      ),
+    );
   }
   if (req.method() !== "GET" && !url.pathname.includes("/rpc/"))
     throw new Error(`Unexpected write outside Concept: ${table}`);
@@ -295,6 +314,16 @@ try {
   assert.ok(
     (await fs.readFile(await invoice.path(), "utf8")).includes("1811.75"),
   );
+  await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  await page
+    .getByText("Workspace cleared. Saved payrolls remain in Payroll History.")
+    .waitFor();
+  assert.equal(drafts.values().next().value.status, "Exported");
+  await page.locator(".concept-history button").first().click();
+  await page
+    .locator(".concept-header .concept-pill")
+    .filter({ hasText: "Exported" })
+    .waitFor();
   const storage = await page.evaluate(() =>
     JSON.stringify({ local: localStorage, session: sessionStorage }),
   );
@@ -337,10 +366,13 @@ try {
       `${name}: no page overflow ${JSON.stringify(overflow)}`,
     );
   }
+  let acceptCancellation = true;
   page.on("dialog", (d) =>
     d.type() === "prompt"
       ? d.accept("Synthetic correction review")
-      : d.accept(),
+      : acceptCancellation
+        ? d.accept()
+        : d.dismiss(),
   );
   await page
     .getByRole("button", { name: "Reopen for Revision", exact: true })
@@ -369,6 +401,60 @@ try {
       .isDisabled(),
     true,
   );
+  acceptCancellation = false;
+  await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  await page.getByLabel("Example Worker payRate", { exact: true }).waitFor();
+  assert.equal(drafts.values().next().value.status, "Draft");
+  acceptCancellation = true;
+  await page.getByLabel("Example Worker payRate", { exact: true }).fill("41");
+  await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  await page.getByText("Draft discarded. Workspace cleared.").waitFor();
+  await new Promise((resolve) => setTimeout(resolve, 1000));
+  assert.equal(drafts.values().next().value.status, "Cancelled");
+  assert.equal(
+    drafts.values().next().value.payload.rows[0].payRate,
+    "39",
+    "Pending edits were not saved by Cancel",
+  );
+  assert.equal(await page.locator(".concept-history button").count(), 0);
+  await page.reload();
+  await page
+    .getByRole("heading", { name: "Payroll History", exact: true })
+    .waitFor();
+  assert.equal(
+    await page.locator(".concept-history button").count(),
+    0,
+    "Cancelled drafts remain hidden after reload",
+  );
+  await page
+    .getByRole("button", { name: "Create New Payroll", exact: true })
+    .click();
+  await page.getByText("Import the original CTS report").waitFor();
+  assert.equal(drafts.size, 2, "Same week can be started again after discard");
+  delayNextDraftSave = true;
+  const savingStarted = new Promise((resolve) => {
+    draftSaveStarted = resolve;
+  });
+  await page
+    .locator("input[type=file]")
+    .nth(0)
+    .setInputFiles({
+      name: "synthetic-cts.xlsx",
+      mimeType:
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      buffer: await zip.generateAsync({ type: "nodebuffer" }),
+    });
+  await savingStarted;
+  await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  releaseDraftSave();
+  await page.getByText("Draft discarded. Workspace cleared.").waitFor();
+  await new Promise((resolve) => setTimeout(resolve, 1000));
+  assert.ok(
+    [...drafts.values()].every((d) => d.status === "Cancelled"),
+    "An in-flight autosave cannot revive a cancelled draft",
+  );
+  assert.equal(writes.at(-1), "Cancelled");
+  assert.equal(await page.locator(".concept-history button").count(), 0);
   assert.deepEqual(errors, []);
   console.log(
     JSON.stringify(
