@@ -165,6 +165,16 @@ download → CTS invoice download → reopen → autosave → reload, and checks
 at 1194×834, 834×1194 and 390×844. It does not submit real payroll or write to a
 hosted database. Supply `UTS_PLAYWRIGHT_MODULE` and `UTS_CHROME_PATH` as needed.
 
+`scripts/verify-deployed-concept.mjs` additionally exercises the protected hosted
+preview against real sandbox Auth and PostgREST. Verified: password login,
+directory loading, import/edit/review/approval, Gusto and invoice downloads,
+immutable approved fields, persistence after browser reload, seven audit events,
+and anonymous API denial. Its production-request guard recorded zero requests
+to the production Supabase project. It requires an external private access file
+via `CONCEPT_TEST_ACCESS`; optional temporary Vercel share access stays outside
+Git. Synthetic verification payrolls are removed after the check so the test
+workspace starts empty.
+
 The production build passes, with existing large-chunk/docx browser warnings.
 Only App routing and the new navigation item touch shared application code;
 Weekly Payroll and existing invoice implementations are unchanged.
