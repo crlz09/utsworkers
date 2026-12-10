@@ -70,7 +70,11 @@ await ctx.route("https://concept-preview.invalid/**", async (route) => {
   if (url.pathname.includes("/auth/v1/user")) return send(admin);
   if (table === "concept_can_access") return send(true);
   if (table === "admin_permissions")
-    return send({ can_edit_workers: true, can_delete_workers: true });
+    return send({
+      can_edit_workers: true,
+      can_delete_workers: true,
+      can_access_payroll: true,
+    });
   if (table === "client_users") return send(null);
   if (table === "workers") return send([worker]);
   if (table === "cts_job_candidates") {
@@ -130,6 +134,14 @@ try {
   await page
     .getByRole("heading", { name: "Concept Payroll Management Center" })
     .waitFor();
+  const navigation = await page
+    .locator(".uts-ops-nav button")
+    .allTextContents();
+  assert.equal(
+    navigation[navigation.indexOf("Activity") + 1],
+    "Concept",
+    "Concept appears immediately below Activity",
+  );
   await page
     .getByRole("button", { name: "Create New Payroll", exact: true })
     .click();
