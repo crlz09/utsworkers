@@ -33,6 +33,7 @@ const CandidateDetailsPage = lazy(() => import("./pages/CandidateDetailsPage"));
 const AdminDocsPage = lazy(() => import("./pages/AdminDocsPage"));
 const OnboardingCertsPage = lazy(() => import("./pages/OnboardingCertsPage"));
 const ScreeningOnboardingPage = lazy(() => import("./pages/ScreeningOnboardingPage"));
+const VideoPage = lazy(() => import("./pages/VideoPage"));
 
 function RouteFallback() {
   return (
@@ -64,9 +65,17 @@ function CandidatesRedirect() {
 }
 
 export default function App() {
-  if (import.meta.env.VITE_CONCEPT_SANDBOX === 'true') {
+  const location = useLocation();
+  if (import.meta.env.VITE_CONCEPT_SANDBOX === "true") {
     return <Suspense fallback={<RouteFallback />}><ConceptSandboxApp /></Suspense>;
   }
+  if (/^\/video\/?$/.test(location.pathname)) {
+    return <Navigate to={`/kei${location.search}${location.hash}`} replace />;
+  }
+  if (/^\/kei\/?$/.test(location.pathname)) {
+    return <Suspense fallback={<div role="status" aria-label="Cargando película" style={{ position: "fixed", inset: 0, background: "#080808" }} />}><VideoPage /></Suspense>;
+  }
+
   return (
     <AccessProvider>
       <GlobalQuickNotes />

@@ -36,7 +36,8 @@ Reloading requires importing the Gusto template again. No payment API is called.
 
 Migration: `supabase/migrations/20261210010148_concept_payroll_workspace.sql`.
 It is installed on the isolated `payroll-concept` Supabase branch
-(`dmuwrobwtntucutfdvvh`). It has not been applied to the production database.
+(`dmuwrobwtntucutfdvvh`) and, after explicit authorization to integrate Concept
+into uts.services, on the existing UTS production Supabase project.
 It adds four RLS-protected
 tables (`concept_payrolls`, `concept_aliases`, `concept_defaults`, `concept_audit`)
 and private validation/audit triggers. It does not update existing rows or tables.
@@ -178,6 +179,24 @@ workspace starts empty.
 The production build passes, with existing large-chunk/docx browser warnings.
 Only App routing and the new navigation item touch shared application code;
 Weekly Payroll and existing invoice implementations are unchanged.
+
+## UTS integration
+
+Concept is located immediately below Activity in the existing sidebar and uses
+`/concept`. Its navigation item uses the existing dedicated payroll permission;
+server RLS independently requires that permission. Production uses the existing
+UTS login and worker directory. The separate protected preview retains its own
+test database and test account.
+
+The release incorporates the live production commit `4553506` into the feature
+branch before deployment. Relative to that live baseline, changes to existing
+application source are limited to the Concept route, lazy imports and sidebar
+item. Weekly Payroll, paystubs, billing, authentication and the video module are
+preserved. No merge into main is required for the authorized Vercel deployment.
+The production migration only adds Concept tables/functions/policies. Its
+authenticated draft-save, versioning, audit and invalid-review smoke test ran
+inside a transaction that was rolled back; no test payrolls remained. Supabase
+security advisors reported no findings for the new Concept objects.
 
 The original XLSX reader (9.3.5) has a known failure for files without shared
 strings. Concept uses the separately pinned `concept-excel-reader` npm alias

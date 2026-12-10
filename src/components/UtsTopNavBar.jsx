@@ -23,18 +23,19 @@ import "./UtsTopNavBar.css";
 import utsLogo from "../assets/uts-logo.png";
 import { useAccess } from "../lib/accessContext";
 import QuickNotesShortcut from "./QuickNotesShortcut";
+import { canAccessPayroll } from "../lib/payrollAccess";
 
 const NAV_ITEMS = [
   { label: "Candidates", path: "/admin/candidate", icon: UsersRound, section: "candidates" },
   { label: "Onboarding", path: "/admin/onboarding/planner", icon: ClipboardList },
   { label: "Projects", path: "/cts-jobs", icon: BriefcaseBusiness },
   { label: "Hours", path: "/hours", icon: Clock3 },
-  { label: "Payroll", path: "/payroll", icon: Wallet, supervisorOnly: true },
-  { label: "Concept", path: "/concept", icon: Wallet, conceptOnly: true },
+  { label: "Payroll", path: "/payroll", icon: Wallet, payrollOnly: true },
   { label: "Billing", path: "/invoice", icon: FileText },
   { label: "Reports", path: "/breakdown", icon: ChartNoAxesCombined },
   { label: "Overview", path: "/admin/overview", icon: LayoutDashboard, section: "overview" },
   { label: "Activity", path: "/admin/activity", icon: History, supervisorOnly: true },
+  { label: "Concept", path: "/concept", icon: Wallet, payrollOnly: true },
 ];
 
 const NAV_COLLAPSED_KEY = "uts-operations-nav-collapsed";
@@ -50,14 +51,6 @@ export default function UtsTopNavBar({ rightSlot = null }) {
   const isRegister = location.pathname.startsWith("/register");
   const showWorkspaceHeader = location.pathname === "/admin/overview" || Boolean(rightSlot);
   const { access } = useAccess();
-  const [canViewConcept, setCanViewConcept] = useState(false);
-  useEffect(() => {
-    let active = true;
-    if (access?.isAdmin) void supabase.rpc('concept_can_access').then(({data,error}) => {
-      if (active) setCanViewConcept(!error && data === true);
-    });
-    return () => { active = false; };
-  }, [access?.user?.id, access?.isAdmin]);
   const canViewActivity = !!access?.permissions?.can_delete_workers;
   const canViewDocs = !!access?.isAdmin;
   const [collapsed, setCollapsed] = useState(readStoredCollapsedState);
@@ -244,7 +237,7 @@ export default function UtsTopNavBar({ rightSlot = null }) {
         </button>
         <nav className="uts-ops-nav">
           <div className="uts-ops-section-label">Workspace</div>
-          {NAV_ITEMS.filter((item) => (!item.supervisorOnly || canViewActivity) && (!item.adminOnly || canViewDocs) && (!item.conceptOnly || canViewConcept)).map((item) => {
+          {NAV_ITEMS.filter((item) => (!item.payrollOnly || canAccessPayroll(access)) && (!item.supervisorOnly || canViewActivity) && (!item.adminOnly || canViewDocs)).map((item) => {
             const Icon = item.icon;
             const active = item.section === "overview"
               ? location.pathname === "/admin/overview"

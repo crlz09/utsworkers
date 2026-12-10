@@ -77,6 +77,7 @@ export function parseWeeklyReport(rows, filename = '', fee = 5) {
     const r = rows[i];
     if (text(r[0]) && text(r[1])) {
       const e = { name: text(r[0]), contractor: text(r[1]), regular: numeric(r[2], `C${i + 1}`, true), overtime: numeric(r[3], `D${i + 1}`, true), rate: numeric(r[5], `F${i + 1}`), perDiemDays: numeric(r[4], `E${i + 1}`, true), perDiemRate: numeric(r[7], `H${i + 1}`, true) };
+      if (text(r[12])) e.notes = text(r[12]);
       report.entries.push(e);
       const otWage = (e.rate - fee) * 1.5;
       if (r[6] != null && Math.abs(numeric(r[6], `G${i + 1}`) - otWage) > 0.01) report.warnings.push(`${e.name}: OT RATE del Excel difiere de (RATE − fee) × 1.5. Revisa la tarifa.`);

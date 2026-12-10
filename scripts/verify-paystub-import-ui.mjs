@@ -31,7 +31,7 @@ try {
     const send = value => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(value) });
     assert.ok(!url.pathname.includes('/functions/'), 'No email function may be called.');
     if (url.pathname.includes('/auth/v1/user')) return send(admin);
-    if (table === 'admin_permissions') return send({ can_edit_workers: true, can_delete_workers: true });
+    if (table === 'admin_permissions') return send({ can_edit_workers: true, can_delete_workers: true, can_access_payroll: true });
     if (table === 'client_users') return send(null);
     if (table === 'cts_job_candidates') return send(roster);
     if (table === 'get_payroll_cts_week') return send({ lines: [] });

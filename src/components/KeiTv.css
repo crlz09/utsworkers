@@ -1,0 +1,8 @@
+.kei-tv-entry { display: flex; align-items: center; }
+.kei-tv-dialog { position: fixed; inset: auto; margin: 0; width: 210px; max-width: calc(100vw - 24px); padding: 6px; border: 1px solid #393535; border-radius: 8px; background: #1b1919; color: #fff; box-shadow: 0 12px 35px #0009; }
+.kei-tv-dialog::backdrop { background: transparent; }
+.kei-tv-methods { display: grid; }
+.kei-tv-methods button { display: flex; align-items: center; gap: 12px; width: 100%; padding: 13px 12px; border: 0; border-radius: 4px; background: transparent; color: #fff; text-align: left; font-size: 14px; }
+.kei-tv-methods button:hover:enabled { background: #333; }
+.kei-tv-methods button:disabled { opacity: .4; cursor: default; }
+.kei-tv-message { margin: 8px; font-size: 12px; color: #f0bc9f; }
