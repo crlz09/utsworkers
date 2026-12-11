@@ -2,6 +2,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
   BriefcaseBusiness,
+  Calculator,
   ChartNoAxesCombined,
   ChevronLeft,
   ChevronRight,
@@ -32,8 +33,8 @@ const NAV_ITEMS = [
   { label: "Hours", path: "/hours", icon: Clock3 },
   { label: "Payroll", path: "/payroll", icon: Wallet, payrollOnly: true },
   { label: "Billing", path: "/invoice", icon: FileText },
-  { label: "Finanzas", path: "/finance", icon: ChartNoAxesCombined, financeOnly: true },
-  { label: "Simulation", path: "/breakdown", icon: ChartNoAxesCombined },
+  { label: "Finance", path: "/finance", icon: ChartNoAxesCombined, financeOnly: true },
+  { label: "Simulation", path: "/breakdown", icon: Calculator },
   { label: "Overview", path: "/admin/overview", icon: LayoutDashboard, section: "overview" },
   { label: "Activity", path: "/admin/activity", icon: History, supervisorOnly: true },
   { label: "Concept", path: "/concept", icon: Wallet, payrollOnly: true },
