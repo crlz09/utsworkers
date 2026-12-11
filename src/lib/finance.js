@@ -42,3 +42,11 @@ export function financePayload(kind,values){
   }
   return result;
 }
+
+export function financeNotePayload(values) {
+ if(!validFinanceDate(values.reference_date))throw new Error('Elige una fecha válida.');
+ const description=String(values.description||'').trim();
+ if(!description||description.length>2000)throw new Error('Escribe una nota de hasta 2000 caracteres.');
+ if(!['note','obligation','included_adjustment'].includes(values.kind))throw new Error('Selecciona un tipo de nota.');
+ return {reference_date:values.reference_date,description,kind:values.kind,amount:values.amount==null||values.amount===''?null:(cents(values.amount)/100).toFixed(2)};
+}

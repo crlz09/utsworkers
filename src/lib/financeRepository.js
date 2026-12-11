@@ -1,5 +1,5 @@
 import {supabase} from './supabase';
-const tables={income:'finance_entries',expense:'finance_expenses'};
+const tables={income:'finance_entries',expense:'finance_expenses',note:'finance_annotations'};
 export async function loadFinance(){
   const {data,error}=await supabase.rpc('finance_snapshot');
   if(error)throw error;

@@ -26,9 +26,9 @@ const server=http.createServer(async(req,res)=>{
  if(name==='client_users')return send(null);
  if(name==='finance_can_access')return send(allow);
  if(name==='finance_snapshot')return allow?send(data):send({message:'Forbidden',code:'42501'},403);
- if(name==='finance_entries'||name==='finance_expenses'){
+ if(name==='finance_entries'||name==='finance_expenses'||name==='finance_annotations'){
   if(!allow)return send({message:'Forbidden',code:'42501'},403);
-  const list=data[name==='finance_entries'?'entries':'expenses'];
+  const list=data[name==='finance_entries'?'entries':name==='finance_expenses'?'expenses':'annotations'];
   if(req.method==='POST'){const saved={...body,version:1};list.unshift(saved);return send(saved,201);}
   const id=url.searchParams.get('id')?.replace('eq.','');const found=list.find(r=>r.id===id);
   if(req.method==='PATCH'){
