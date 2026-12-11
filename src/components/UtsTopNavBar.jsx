@@ -32,6 +32,7 @@ const NAV_ITEMS = [
   { label: "Hours", path: "/hours", icon: Clock3 },
   { label: "Payroll", path: "/payroll", icon: Wallet, payrollOnly: true },
   { label: "Billing", path: "/invoice", icon: FileText },
+  { label: "Finanzas", path: "/finance", icon: ChartNoAxesCombined, financeOnly: true },
   { label: "Reports", path: "/breakdown", icon: ChartNoAxesCombined },
   { label: "Overview", path: "/admin/overview", icon: LayoutDashboard, section: "overview" },
   { label: "Activity", path: "/admin/activity", icon: History, supervisorOnly: true },
@@ -237,7 +238,7 @@ export default function UtsTopNavBar({ rightSlot = null }) {
         </button>
         <nav className="uts-ops-nav">
           <div className="uts-ops-section-label">Workspace</div>
-          {NAV_ITEMS.filter((item) => (!item.payrollOnly || canAccessPayroll(access)) && (!item.supervisorOnly || canViewActivity) && (!item.adminOnly || canViewDocs)).map((item) => {
+          {NAV_ITEMS.filter((item) => (!item.financeOnly || access?.financeAllowed === true) && (!item.payrollOnly || canAccessPayroll(access)) && (!item.supervisorOnly || canViewActivity) && (!item.adminOnly || canViewDocs)).map((item) => {
             const Icon = item.icon;
             const active = item.section === "overview"
               ? location.pathname === "/admin/overview"

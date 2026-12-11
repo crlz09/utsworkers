@@ -20,13 +20,14 @@ export async function getCurrentUserAccess() {
 
   // Most sessions are staff/client sessions: resolve these permissions first.
   // Claiming a worker profile is reserved for actual candidate sessions.
-  const [adminRes, clientRes] = await Promise.all([
+  const [adminRes, clientRes, financeRes] = await Promise.all([
     supabase.from("admin_permissions")
       .select("user_id, can_edit_workers, can_delete_workers, can_access_payroll")
       .eq("user_id", user.id).maybeSingle(),
     supabase.from("client_users")
       .select("user_id, client_name, recruiter_name, is_active, can_view_cts_jobs")
       .eq("user_id", user.id).eq("is_active", true).maybeSingle(),
+    supabase.rpc("finance_can_access"),
   ]);
   if (adminRes.error || clientRes.error) throw adminRes.error || clientRes.error;
   const staff = !!adminRes.data?.can_edit_workers || !!adminRes.data?.can_delete_workers;
@@ -53,6 +54,8 @@ export async function getCurrentUserAccess() {
 
   return {
     user,
+    financeAllowed: !financeRes.error && financeRes.data === true,
+    financeError: !!financeRes.error,
     permissions: adminRes.data || null,
     isAdmin,
     isClient,

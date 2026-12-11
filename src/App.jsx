@@ -21,6 +21,7 @@ const ConceptPage = lazy(() => import("./pages/ConceptPage"));
 const ConceptSandboxApp = lazy(() => import("./pages/ConceptSandboxApp"));
 const WorkerPaystubsPage = lazy(() => import("./pages/WorkerPaystubsPage"));
 const InvoicePage = lazy(() => import("./pages/InvoicePage"));
+const FinancePage = lazy(() => import("./pages/FinancePage"));
 const WorkerHoursPage = lazy(() => import("./pages/WorkerHoursPage"));
 const BreakdownPage = lazy(() => import("./pages/BreakdownPage"));
 const WorkerDocumentsPage = lazy(() => import("./pages/WorkerDocumentsPage"));
@@ -105,6 +106,7 @@ export default function App() {
             <Route path="/payroll" element={<PayrollPage />} />
             <Route path="/concept" element={<ConceptPage />} />
             <Route path="/invoice" element={<InvoicePage />} />
+            <Route path="/finance" element={<FinancePage />} />
             <Route path="/hours/cts-weekly" element={<CtsWeeklyPage />} />
             <Route path="/invoice/cts-weekly" element={<CtsWeeklyPage />} />
             <Route path="/breakdown" element={<BreakdownPage />} />
