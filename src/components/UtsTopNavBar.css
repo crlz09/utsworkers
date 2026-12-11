@@ -9,7 +9,8 @@
         .uts-ops-brand-copy { min-width: 0; white-space: nowrap; }
         .uts-ops-brand-copy strong { display: block; color: white; font-size: 13px; letter-spacing: .04em; }
         .uts-ops-brand-copy span { color: #91a3b8; font-size: 11px; }
-        .uts-ops-nav { flex: 1 1 0%; min-height: 0; padding: 18px 12px; display: grid; grid-auto-rows: max-content; align-content: start; gap: 5px; overflow-y: auto; overflow-x: hidden; }
+        .uts-ops-nav { flex: 1 1 0%; min-height: 0; padding: 18px 12px; display: grid; grid-auto-rows: max-content; align-content: start; gap: 5px; overflow-y: auto; overflow-x: hidden; scrollbar-width: none; -ms-overflow-style: none; }
+        .uts-ops-nav::-webkit-scrollbar { display: none; width: 0; height: 0; }
         .uts-ops-section-label { min-height: 28px; line-height: 14px; padding: 9px 11px 5px; color: #71869c; font-size: 10px; font-weight: 900; letter-spacing: .12em; text-transform: uppercase; white-space: nowrap; overflow: hidden; }
         .uts-ops-nav-btn { width: 100%; min-height: 44px; padding: 10px 12px; border: 0; border-radius: 8px; display: flex; align-items: center; gap: 12px; color: #bac7d5; background: transparent; cursor: pointer; font-family: inherit; font-size: 14px; line-height: 1.2; font-weight: 700; text-align: left; white-space: nowrap; overflow: hidden; transition: .15s ease; }
         .uts-ops-nav-btn svg { flex: 0 0 auto; }
