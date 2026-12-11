@@ -4,20 +4,20 @@
         body.uts-operations-shell-no-header { --uts-content-header-offset: 0px; }
         body.uts-operations-shell-collapsed { --uts-rail: 82px; }
         .uts-ops-sidebar { position: fixed; inset: 0 auto 0 0; z-index: 90; width: var(--uts-rail); display: flex; flex-direction: column; color: #e8edf3; background: #182433; border-right: 1px solid #26384c; font-family: var(--uts-font-family, Inter, ui-sans-serif, system-ui, sans-serif); font-size: 14px; line-height: 1.2; transition: width .28s ease, transform .28s ease; }
-        .uts-ops-brand { min-height: var(--uts-header-total); padding: calc(10px + var(--uts-safe-top)) 18px 10px; display: flex; align-items: center; gap: 12px; border-bottom: 1px solid rgba(255,255,255,.08); cursor: pointer; overflow: hidden; }
+        .uts-ops-brand { flex-shrink: 0; min-height: var(--uts-header-total); padding: calc(10px + var(--uts-safe-top)) 18px 10px; display: flex; align-items: center; gap: 12px; border-bottom: 1px solid rgba(255,255,255,.08); cursor: pointer; overflow: hidden; }
         .uts-ops-brand img { width: 48px; height: 44px; object-fit: contain; flex: 0 0 auto; }
         .uts-ops-brand-copy { min-width: 0; white-space: nowrap; }
         .uts-ops-brand-copy strong { display: block; color: white; font-size: 13px; letter-spacing: .04em; }
         .uts-ops-brand-copy span { color: #91a3b8; font-size: 11px; }
-        .uts-ops-nav { flex: 1; padding: 18px 12px; display: grid; align-content: start; gap: 5px; overflow: auto; }
-        .uts-ops-section-label { padding: 9px 11px 5px; color: #71869c; font-size: 10px; font-weight: 900; letter-spacing: .12em; text-transform: uppercase; white-space: nowrap; overflow: hidden; }
+        .uts-ops-nav { flex: 1 1 0%; min-height: 0; padding: 18px 12px; display: grid; grid-auto-rows: max-content; align-content: start; gap: 5px; overflow-y: auto; overflow-x: hidden; }
+        .uts-ops-section-label { min-height: 28px; line-height: 14px; padding: 9px 11px 5px; color: #71869c; font-size: 10px; font-weight: 900; letter-spacing: .12em; text-transform: uppercase; white-space: nowrap; overflow: hidden; }
         .uts-ops-nav-btn { width: 100%; min-height: 44px; padding: 10px 12px; border: 0; border-radius: 8px; display: flex; align-items: center; gap: 12px; color: #bac7d5; background: transparent; cursor: pointer; font-family: inherit; font-size: 14px; line-height: 1.2; font-weight: 700; text-align: left; white-space: nowrap; overflow: hidden; transition: .15s ease; }
         .uts-ops-nav-btn svg { flex: 0 0 auto; }
         .uts-ops-nav-btn:hover { color: white; background: rgba(255,255,255,.07); }
         .uts-ops-nav-btn.active { color: white; background: #2f6fed; box-shadow: 0 6px 18px rgba(16,77,199,.28); }
-        .uts-ops-new { width: calc(100% - 24px); margin: 0 12px 14px; color: #182433; background: white; justify-content: center; }
+        .uts-ops-new { flex-shrink: 0; width: calc(100% - 24px); margin: 0 12px 14px; color: #182433; background: white; justify-content: center; }
         .uts-ops-new:hover { color: #182433; background: #edf4ff; }
-        .uts-ops-sidebar-foot { padding: 12px 12px calc(12px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid rgba(255,255,255,.08); display: grid; gap: 5px; }
+        .uts-ops-sidebar-foot { flex-shrink: 0; padding: 12px 12px calc(12px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid rgba(255,255,255,.08); display: grid; gap: 5px; }
         .uts-ops-collapse { position: absolute; right: -13px; top: 84px; width: 26px; height: 26px; border: 1px solid #d6dde6; border-radius: 50%; background: white; color: #334155; display: grid; place-items: center; cursor: pointer; box-shadow: 0 4px 10px rgba(15,23,42,.12); }
         .uts-ops-topbar { position: sticky; top: 0; z-index: 70; min-height: var(--uts-header-total); padding: var(--uts-safe-top) 28px 0; display: flex; align-items: center; gap: 20px; background: rgba(255,255,255,.96); border-bottom: 1px solid #dfe4ea; backdrop-filter: blur(12px); }
         .uts-global-search { width: min(560px, 52vw); position: relative; }

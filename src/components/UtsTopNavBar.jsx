@@ -33,7 +33,7 @@ const NAV_ITEMS = [
   { label: "Payroll", path: "/payroll", icon: Wallet, payrollOnly: true },
   { label: "Billing", path: "/invoice", icon: FileText },
   { label: "Finanzas", path: "/finance", icon: ChartNoAxesCombined, financeOnly: true },
-  { label: "Reports", path: "/breakdown", icon: ChartNoAxesCombined },
+  { label: "Simulation", path: "/breakdown", icon: ChartNoAxesCombined },
   { label: "Overview", path: "/admin/overview", icon: LayoutDashboard, section: "overview" },
   { label: "Activity", path: "/admin/activity", icon: History, supervisorOnly: true },
   { label: "Concept", path: "/concept", icon: Wallet, payrollOnly: true },
