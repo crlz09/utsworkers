@@ -101,3 +101,13 @@ test('paystub handoff preserves reviewed compensation and caps applied recoverie
   assert.throws(()=>weeklyPaystubValues({...row,issues:['Review']},'2026-11-16'),/Revisa/);
   assert.throws(()=>weeklyPaystubValues({...row,assignment:{...assignment,candidate_status:'sourced'}},'2026-11-16'),/Revisa/);
 });
+
+test('explicit UTS hours preserve prior-week CTS billing and approved extras',()=>{
+ const r=report();r.entries.push({...r.entries[0],regular:3.75,overtime:0,notes:'OWED FOR PRIOR WEEK'});
+ const lines=inputs(r);Object.assign(lines[0],{regularOverride:40,overtimeOverride:36.5,extras:150,notes:'Prior-week hours remain CTS billing only; reviewed payment is in extras.'});
+ const before=JSON.stringify(r),model=calculateWeeklyModel(r,lines,[assignment]),row=model.rows[0];
+ assert.equal(row.regular,40);assert.equal(row.sourceRegular,43.75);assert.equal(row.perDiem,765);assert.equal(row.net,3947);assert.equal(row.input.extras,150);assert.equal(row.income,4538.25);assert.equal(row.fee,401.25);assert.equal(JSON.stringify(r),before);assert.equal(model.complete,true);
+ lines[0].notes='';assert.equal(calculateWeeklyModel(r,lines,[assignment]).complete,false);
+ lines[0].regularOverride=-1;assert.equal(calculateWeeklyModel(r,lines,[assignment]).complete,false);
+ lines[0].regularOverride=169;assert.equal(calculateWeeklyModel(r,lines,[assignment]).complete,false);
+});

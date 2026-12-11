@@ -61,8 +61,13 @@ export function calculateWeeklyModel(report, inputs, assignments, adjustmentLink
     const target = Object.hasOwn(adjustmentLinks, index) ? adjustmentLinks[index] : matches.length === 1 ? matches[0].key : '';
     return { ...item, index, target: keys.has(target) ? target : '' };
   });
-  const rows = groups.map(group => {
-    const input = inputMap.get(group.key) || assignmentWeeklyInput(group);
+  const rows = groups.map(sourceGroup => {
+    const input = inputMap.get(sourceGroup.key) || assignmentWeeklyInput(sourceGroup);
+    const overrides = ['regularOverride','overtimeOverride'].filter(k => input[k] != null && input[k] !== '');
+    const validOverrides = overrides.every(k => present(input[k]) && Number(input[k]) <= 168);
+    const group = {...sourceGroup, sourceRegular:sourceGroup.regular, sourceOvertime:sourceGroup.overtime,
+      regular:overrides.includes('regularOverride') && validOverrides ? Number(input.regularOverride) : sourceGroup.regular,
+      overtime:overrides.includes('overtimeOverride') && validOverrides ? Number(input.overtimeOverride) : sourceGroup.overtime};
     const assignment = assignments.find(a => a.id === input.assignmentId && a.hiring_mode === 'owned');
     const income = moneyValue(group.income + sum(adjustments.filter(item => item.target === group.key), 'amount'));
     const active = group.regular + group.overtime > 0 || income !== 0 || Number(input.extras) !== 0 || Number(input.recoveries) !== 0
@@ -70,6 +75,8 @@ export function calculateWeeklyModel(report, inputs, assignments, adjustmentLink
       || (input.perDiemMode === 'daily' && Number(input.perDiemDays) * Number(input.perDiemRate) > 0)
       || (input.payType === 'W2' && Number(input.w2Cost) > 0);
     const issues = [];
+    if (overrides.length && (!validOverrides || group.regular+group.overtime>168)) issues.push('Revisa las horas UTS: valores no negativos con hasta dos decimales, máximo 168 por semana.');
+    if ((group.regular!==sourceGroup.regular || group.overtime!==sourceGroup.overtime) && input.notes.trim().length<5) issues.push('Explica la diferencia entre las horas CTS y las horas de pago UTS.');
     if (active && !assignment) issues.push('Selecciona la asignación Owned.');
     if (active && !positive(input.baseRate)) issues.push('Revisa el sueldo base.');
     if (active && !['W2', '1099'].includes(input.payType)) issues.push('Revisa la clasificación W2/1099.');
@@ -94,7 +101,7 @@ export function calculateWeeklyModel(report, inputs, assignments, adjustmentLink
     const valid = !issues.length;
     return { ...group, input, assignment, active, issues, income, wages, perDiem, earned, net,
       carryForward: net != null ? moneyValue(Math.max(0, recoveries - earned)) : null,
-      cost, fee: moneyValue((group.regular + group.overtime) * report.fee),
+      cost, fee: moneyValue((sourceGroup.regular + sourceGroup.overtime) * report.fee),
       margin: active ? valid && cost != null ? moneyValue(income - cost) : null : 0,
       notes: group.entries.map(entry => entry.notes).filter(Boolean),
     };
