@@ -14,12 +14,12 @@ export async function loadConceptDirectory() {
     supabase
       .from("cts_job_candidates")
       .select(
-        "worker_id,cts_job_id,payment_type,rate_snapshot,per_diem_snapshot",
+        "id,worker_id,cts_job_id,payment_type,rate_snapshot,per_diem_snapshot,candidate_status,job:cts_jobs!cts_job_id(level_type)",
       )
       .eq("hiring_mode", "owned")
       .eq("candidate_status", "placed"),
     supabase.from("concept_aliases").select("source_key,worker_id"),
-    supabase.from("concept_defaults").select("scope,scope_key,terms"),
+    supabase.from("concept_defaults").select("scope,scope_key,terms,version"),
     supabase
       .from("concept_payrolls")
       .select("id,week_ending,status,version,updated_at")
@@ -99,6 +99,15 @@ export async function rememberAlias(name, workerId) {
       ),
   );
 }
+export async function rememberConfirmedAliases(records) {
+  const unique = [...new Map(records.map((r) => [r.source_key, r])).values()];
+  if (unique.length)
+    unwrap(
+      await supabase
+        .from("concept_aliases")
+        .upsert(unique, { onConflict: "source_key" }),
+    );
+}
 export async function discardConceptPayroll(id, version) {
   const data = unwrap(
     await supabase
@@ -128,15 +137,48 @@ export async function rememberGustoLink(code, workerId) {
       ),
   );
 }
-export async function saveDefaults(scope, key, terms) {
-  unwrap(
-    await supabase
-      .from("concept_defaults")
-      .upsert(
-        { scope, scope_key: key, terms },
-        { onConflict: "scope,scope_key" },
-      ),
-  );
+export async function rememberGustoLinks(rows) {
+  const records = [
+    ...new Map(
+      rows
+        .filter(
+          (r) =>
+            r.paymentIncluded !== false &&
+            r.employmentType === "1099" &&
+            r.gustoCode &&
+            r.workerId,
+        )
+        .map((r) => [
+          r.gustoCode,
+          { source_key: `gusto:${r.gustoCode}`, worker_id: r.workerId },
+        ]),
+    ).values(),
+  ];
+  if (records.length)
+    unwrap(
+      await supabase
+        .from("concept_aliases")
+        .upsert(records, { onConflict: "source_key" }),
+    );
+}
+export async function saveDefaults(scope, key, terms, version = null) {
+  const query =
+    version == null
+      ? supabase
+          .from("concept_defaults")
+          .insert({ scope, scope_key: key, terms })
+      : supabase
+          .from("concept_defaults")
+          .update({ terms })
+          .eq("scope", scope)
+          .eq("scope_key", key)
+          .eq("version", version);
+  const data = unwrap(await query.select().maybeSingle());
+  if (!data)
+    throw new Error(
+      "Estas reglas cambiaron en otra sesión. Actualiza los empleados antes de guardar.",
+    );
+  return data;
 }
 export async function payrollAudit(id) {
   return unwrap(

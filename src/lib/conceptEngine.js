@@ -128,7 +128,7 @@ export function calculateLine(row) {
         : totalBilling - totalPay,
   };
 }
-export function validateLine(row, rows = []) {
+export function validateLine(row, rows = [], { requireGusto = true } = {}) {
   const errors = [];
   const included = row.paymentIncluded !== false;
   if (included && !row.workerId) errors.push("Unmatched or ambiguous worker");
@@ -179,6 +179,16 @@ export function validateLine(row, rows = []) {
     : [])
     if (row[k] !== "" && row[k] != null && !valid(row[k]))
       errors.push(`Invalid ${k}`);
+  if (included && (row.perDiemOverride === "" || row.perDiemOverride == null)) {
+    if (row.perDiemType === "daily" && Number(row.eligibleDays) > 7)
+      errors.push("Per diem days cannot exceed seven");
+    if (
+      row.perDiemType === "hourly" &&
+      Number(row.eligibleHours) >
+        Number(row.regular) + Number(row.overtime) + Number(row.doubleTime)
+    )
+      errors.push("Per diem hours exceed worked hours");
+  }
   for (const k of [
     "extras",
     "deductions",
@@ -219,7 +229,12 @@ export function validateLine(row, rows = []) {
     !row.billingReason?.trim()
   )
     errors.push("Billing differs from CTS: explain adjustment");
-  if (included && row.employmentType === "1099" && !row.gustoCode)
+  if (
+    included &&
+    requireGusto &&
+    row.employmentType === "1099" &&
+    !row.gustoCode
+  )
     errors.push("Missing Gusto worker_code");
   if (included && Number(row.deductions) > 0)
     errors.push("Deduction requires confirmed external treatment");
@@ -229,12 +244,49 @@ export function validateLine(row, rows = []) {
     );
   return errors;
 }
-export function validatePayroll(payroll) {
+export function validatePayroll(payroll, options = {}) {
   const errors = payroll.rows.flatMap((row) =>
-    validateLine(row, payroll.rows).map((message) => ({ id: row.id, message })),
+    validateLine(row, payroll.rows, options).map((message) => ({
+      id: row.id,
+      message,
+    })),
   );
   if (!payroll.rows.length)
     errors.push({ message: "Import CTS hours before review" });
+  if (options.requireGusto !== false) {
+    const contractors = payroll.rows.filter(
+      (r) => r.paymentIncluded !== false && r.employmentType === "1099",
+    );
+    for (const id of new Set(
+      contractors.map((r) => r.workerId).filter(Boolean),
+    ))
+      if (
+        new Set(
+          contractors
+            .filter((r) => r.workerId === id)
+            .map((r) => r.gustoCode)
+            .filter(Boolean),
+        ).size > 1
+      )
+        errors.push({
+          message:
+            "One worker has multiple Gusto identifiers. Reconcile the contractor match.",
+        });
+    for (const code of new Set(
+      contractors.map((r) => r.gustoCode).filter(Boolean),
+    ))
+      if (
+        new Set(
+          contractors
+            .filter((r) => r.gustoCode === code)
+            .map((r) => r.workerId),
+        ).size > 1
+      )
+        errors.push({
+          message:
+            "A Gusto identifier is assigned to different workers. Resolve the duplicate.",
+        });
+  }
   for (const id of new Set(
     payroll.rows.map((r) => r.workerId).filter(Boolean),
   )) {
@@ -247,7 +299,11 @@ export function validatePayroll(payroll) {
         message: "Combined worker hours across projects exceed 168",
       });
   }
-  if (payroll.adjustments.some((a) => !a.confirmed || !valid(a.amount)))
+  if (
+    payroll.adjustments.some(
+      (a) => !a.confirmed || !/^-?\d+(\.\d{1,6})?$/.test(String(a.amount)),
+    )
+  )
     errors.push({ message: "Confirm all CTS invoice adjustments" });
   const total = summary(payroll.rows, payroll.adjustments).totalBilling;
   if (

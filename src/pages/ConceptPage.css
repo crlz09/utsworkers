@@ -458,3 +458,210 @@
     white-space: normal;
   }
 }
+
+.concept-workspace-tabs {
+  display: flex;
+  gap: 6px;
+  margin-top: 24px;
+  padding: 5px;
+  background: #eaf0f5;
+  border-radius: 12px;
+  width: fit-content;
+  max-width: 100%;
+  flex-wrap: wrap;
+}
+.concept-workspace-tabs button {
+  background: transparent;
+  border-color: transparent;
+  color: #607585;
+  min-width: 140px;
+}
+.concept-workspace-tabs button[aria-current="page"] {
+  background: #fff;
+  color: #174d72;
+  box-shadow: 0 2px 7px #16364e12;
+}
+.concept-steps {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin: 20px 0;
+}
+.concept-steps button {
+  justify-content: flex-start;
+  text-align: left;
+  padding: 16px 12px;
+  background: white;
+  min-width: 0;
+}
+.concept-steps button.active {
+  border-color: #327ca5;
+  background: #edf6fc;
+  box-shadow: 0 0 0 1px #327ca5;
+}
+.concept-step-number {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #eaf0f5;
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  color: #587180;
+}
+.concept-steps button.active .concept-step-number {
+  background: #22678e;
+  color: white;
+}
+.concept-steps strong,
+.concept-steps small {
+  display: block;
+  white-space: normal;
+}
+.concept-steps small {
+  font-size: 11px;
+  font-weight: 400;
+  color: #687f8e;
+  margin-top: 4px;
+  line-height: 1.5;
+}
+.concept-page button.concept-primary {
+  background: #21688f;
+  color: white;
+  border-color: #21688f;
+}
+.concept-page button.concept-primary:hover {
+  background: #185775;
+}
+.concept-stage-actions {
+  margin-top: 22px;
+  justify-content: flex-end;
+}
+.concept-selected-week {
+  display: grid;
+  gap: 5px;
+  margin-right: 8px;
+}
+.concept-selected-week small {
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  color: #607987;
+}
+.concept-selected-week strong {
+  font-size: 19px;
+}
+.concept-upload-empty {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: 10px;
+  padding: 46px 20px;
+  background: #f5f9fc;
+  border: 1px dashed #bdd2df;
+  border-radius: 12px;
+}
+.concept-upload-empty h3 {
+  font-size: 20px;
+  margin: 3px 0;
+}
+.concept-upload-empty p {
+  font-size: 13px;
+  line-height: 1.7;
+  color: #627986;
+  max-width: 440px;
+}
+.concept-review-check {
+  margin-top: 20px;
+  padding: 16px;
+  background: #f3f8fb;
+  border-radius: 10px;
+}
+.concept-compact-metrics {
+  margin-bottom: 20px;
+}
+.concept-search {
+  display: flex !important;
+  align-items: center;
+  gap: 8px !important;
+  flex: 1;
+  min-width: 220px;
+}
+.concept-search input {
+  width: 100%;
+}
+.concept-paystub-settings,
+.concept-paystub-review {
+  border: 0;
+  padding: 0;
+  margin: 20px 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+.concept-paystub-settings label {
+  min-width: 200px;
+}
+.concept-paystub-review {
+  display: grid;
+  gap: 16px;
+}
+.concept-paystub-review textarea {
+  width: 100%;
+}
+.concept-page .concept-table-scroll select {
+  max-width: 250px;
+  font-size: 12px;
+}
+.concept-page .concept-table-scroll input[aria-label^="Proyecto"] {
+  width: 200px;
+}
+.concept-editor form .concept-actions {
+  margin-top: 24px;
+  justify-content: flex-end;
+}
+@media (max-width: 1000px) {
+  .concept-steps {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .concept-workspace-tabs {
+    width: 100%;
+  }
+  .concept-workspace-tabs button {
+    flex: 1;
+    min-width: 100px;
+  }
+}
+@media (max-width: 600px) {
+  .concept-steps {
+    gap: 7px;
+  }
+  .concept-steps button {
+    padding: 12px 9px;
+    font-size: 12px;
+  }
+  .concept-steps small {
+    font-size: 10px;
+  }
+  .concept-stage-actions > button {
+    width: 100%;
+  }
+  .concept-paystub-settings label {
+    width: 100%;
+  }
+}
+
+.concept-payment-review {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: 18px;
+  background: #f3f8fb;
+  border-radius: 12px;
+  margin-top: 20px;
+}
+.concept-payment-review small {
+  color: #627986;
+  font-size: 12px;
+  width: 100%;
+}

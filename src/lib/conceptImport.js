@@ -75,10 +75,10 @@ export function parseGustoTemplate(text) {
     return row;
   });
 }
-const value = (v, required = false) => {
+const value = (v, required = false, signed = false) => {
   if (v == null || v === "") return required ? null : 0;
   const n = typeof v === "number" ? v : Number(String(v).replace(/[$,]/g, ""));
-  if (!Number.isFinite(n) || n < 0)
+  if (!Number.isFinite(n) || (!signed && n < 0))
     throw new Error("CTS contains invalid or negative numeric values.");
   return n;
 };
@@ -143,7 +143,7 @@ export function parseCtsRows(rows) {
     ) {
       adjustments.push({
         description: r[8],
-        amount: value(r[9]),
+        amount: value(r[9], false, true),
         confirmed: false,
       });
     }

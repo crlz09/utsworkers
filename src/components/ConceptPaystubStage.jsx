@@ -1,0 +1,429 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Download, FileCheck2, RefreshCw } from "lucide-react";
+import {
+  conceptPaystubGroups,
+  conceptPaymentDate,
+  conceptPeriodStart,
+  matchingConceptPaystub,
+} from "../lib/conceptWorkflow";
+import { validatePayroll } from "../lib/conceptEngine";
+import {
+  conceptExistingPaystubs,
+  finalizeConceptPaystubs,
+} from "../lib/conceptPaystubRepository";
+import { downloadPaystub, paystubFilename } from "../lib/contractorPaystub";
+import { downloadFile } from "../lib/conceptExport";
+const usd = (n) =>
+  new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(
+    n / 100,
+  );
+export default function ConceptPaystubStage({
+  doc,
+  directory,
+  onWorking,
+  onGenerated,
+}) {
+  const groups = useMemo(() => conceptPaystubGroups(doc), [doc]);
+  const [date, setDate] = useState(() => conceptPaymentDate(doc.weekEnding)),
+    [method, setMethod] = useState("Direct Deposit");
+  const [review, setReview] = useState(() =>
+    Object.fromEntries(
+      groups.map((g) => {
+        const list = directory.assignments.filter(
+          (a) => a.worker_id === g.workerId && a.payment_type === "1099",
+        );
+        return [
+          g.workerId,
+          {
+            workerId: g.workerId,
+            assignmentId: list.length === 1 ? list[0].id : "",
+            projectName: g.projects.join(" / "),
+          },
+        ];
+      }),
+    ),
+  );
+  const [existing, setExisting] = useState([]),
+    [loading, setLoading] = useState(true),
+    [busy, setBusy] = useState(false),
+    [error, setError] = useState(""),
+    [notice, setNotice] = useState("");
+  const [confirmed, setConfirmed] = useState(false),
+    [corrections, setCorrections] = useState(false),
+    [reason, setReason] = useState("");
+  const working = useRef(false);
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError("");
+    try {
+      setExisting(await conceptExistingPaystubs(doc));
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setLoading(false);
+    }
+  }, [doc]);
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    conceptExistingPaystubs(doc)
+      .then((rows) => {
+        if (active) setExisting(rows);
+      })
+      .catch((e) => {
+        if (active) setError(e.message);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [doc]);
+  const allowed = ["Exported", "Paid"].includes(doc.status),
+    issues = validatePayroll(doc);
+  const rows = groups.map((g) => {
+    const selected = review[g.workerId] || {},
+      stub = existing.find((s) => s.worker_id === g.workerId),
+      matches = matchingConceptPaystub(
+        stub,
+        g,
+        date,
+        method,
+        selected.projectName,
+      );
+    return { ...g, selected, stub, matches };
+  });
+  const missing = rows.filter(
+    (g) =>
+      g.errors.length ||
+      !g.selected.assignmentId ||
+      !g.selected.projectName?.trim() ||
+      g.selected.projectName.length > 200,
+  );
+  const finals = rows.filter((g) => g.matches).map((g) => g.stub);
+  const changeReview = (id, k, v) => {
+    setReview((old) => ({ ...old, [id]: { ...old[id], [k]: v } }));
+    setConfirmed(false);
+    setNotice("");
+  };
+  const run = async (action) => {
+    if (working.current) return;
+    working.current = true;
+    setBusy(true);
+    onWorking(true);
+    setError("");
+    try {
+      await action();
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      working.current = false;
+      setBusy(false);
+      onWorking(false);
+    }
+  };
+  const generate = () =>
+    run(async () => {
+      if (!confirmed || missing.length || issues.length || !allowed)
+        throw new Error("Completa la revisión antes de generar los paystubs.");
+      const when = new Date(`${date}T12:00:00Z`);
+      if (
+        !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
+        !Number.isFinite(when.getTime()) ||
+        when.toISOString().slice(0, 10) !== date
+      )
+        throw new Error("Confirma una fecha de pago válida.");
+      if (corrections && reason.trim().length < 5)
+        throw new Error("Explica el motivo de la corrección.");
+      const saved = await finalizeConceptPaystubs(
+        doc,
+        date,
+        method,
+        Object.values(review),
+        corrections ? reason.trim() : "",
+      );
+      setExisting(saved);
+      setNotice(
+        `${saved.length} paystubs finales disponibles. Los existentes que coinciden se reutilizaron; no se duplicaron pagos ni documentos.`,
+      );
+      await onGenerated();
+    });
+  const zip = () =>
+    run(async () => {
+      if (finals.length !== groups.length || !finals.length)
+        throw new Error(
+          "Genera o recupera todos los paystubs de esta nómina antes de descargar el ZIP.",
+        );
+      const [{ default: JSZip }, { buildContractorPaystubPdf }] =
+        await Promise.all([
+          import("jszip"),
+          import("../lib/contractorPaystubPdf"),
+        ]);
+      const out = new JSZip();
+      for (const stub of finals)
+        out.file(
+          `${stub.id}-${paystubFilename(stub)}`,
+          await buildContractorPaystubPdf(stub),
+        );
+      downloadFile(
+        await out.generateAsync({ type: "uint8array" }),
+        `UTS-1099-week-ending-${doc.weekEnding}.zip`,
+        "application/zip",
+      );
+    });
+  return (
+    <section className="concept-card">
+      <div className="concept-section-title">
+        <div>
+          <p className="concept-kicker">ETAPA 4</p>
+          <h2>Paystubs 1099</h2>
+          <p className="concept-muted">
+            Del {conceptPeriodStart(doc.weekEnding)} al {doc.weekEnding}. Se
+            generan directamente con los importes aprobados de Concept.
+          </p>
+        </div>
+        <button disabled={busy || loading} onClick={() => void load()}>
+          <RefreshCw size={16} />
+          Actualizar finales
+        </button>
+      </div>
+      {!allowed && (
+        <div className="concept-alert">
+          Primero genera el CSV de Gusto en la etapa 3.
+        </div>
+      )}
+      {error && (
+        <div className="concept-alert" role="alert">
+          {error}
+        </div>
+      )}
+      {notice && (
+        <div className="concept-notice" role="status">
+          {notice}
+        </div>
+      )}
+      <div className="concept-metrics concept-compact-metrics">
+        <div>
+          <small>Contratistas</small>
+          <strong>{groups.length}</strong>
+        </div>
+        <div>
+          <small>Total de paystubs</small>
+          <strong>{usd(groups.reduce((n, g) => n + g.total, 0))}</strong>
+        </div>
+        <div>
+          <small>Finales coincidentes</small>
+          <strong>
+            {loading ? "Cargando…" : `${finals.length} / ${groups.length}`}
+          </strong>
+        </div>
+      </div>
+      <fieldset
+        disabled={busy || !allowed}
+        className="concept-paystub-settings"
+      >
+        <label>
+          Fecha de pago
+          <input
+            aria-label="Fecha de pago de los paystubs"
+            type="date"
+            value={date}
+            onChange={(e) => {
+              setDate(e.target.value);
+              setConfirmed(false);
+            }}
+          />
+        </label>
+        <label>
+          Método de pago
+          <select
+            value={method}
+            onChange={(e) => {
+              setMethod(e.target.value);
+              setConfirmed(false);
+            }}
+          >
+            <option>Direct Deposit</option>
+            <option>Check</option>
+            <option>Cash</option>
+            <option>Other</option>
+          </select>
+        </label>
+      </fieldset>
+      <p className="concept-muted">
+        Los finales se guardan en el historial de Payroll y quedan disponibles
+        en el portal del trabajador. Generarlos no envía correos ni ejecuta
+        pagos. Los W2 se procesan por separado.
+      </p>
+      <div className="concept-table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Empleado</th>
+              <th>REG / OT</th>
+              <th>Per diem</th>
+              <th>Extras</th>
+              <th>Total</th>
+              <th>Proyecto UTS</th>
+              <th>Asignación 1099</th>
+              <th>Final</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((g) => {
+              const assignments = directory.assignments.filter(
+                (a) => a.worker_id === g.workerId && a.payment_type === "1099",
+              );
+              return (
+                <tr key={g.workerId}>
+                  <td>
+                    <strong>
+                      {directory.workers.find((w) => w.id === g.workerId)
+                        ?.name || g.name}
+                    </strong>
+                    {g.errors.map((e) => (
+                      <small className="concept-status-error" key={e}>
+                        {e}
+                      </small>
+                    ))}
+                  </td>
+                  <td>
+                    {g.regular} / {g.overtime}
+                  </td>
+                  <td>{usd(g.perDiem)}</td>
+                  <td>{usd(g.extras)}</td>
+                  <td>
+                    <strong>{usd(g.total)}</strong>
+                  </td>
+                  <td>
+                    <input
+                      aria-label={`Proyecto del paystub ${g.name}`}
+                      value={g.selected.projectName || ""}
+                      maxLength={200}
+                      disabled={busy || !allowed}
+                      onChange={(e) =>
+                        changeReview(g.workerId, "projectName", e.target.value)
+                      }
+                    />
+                  </td>
+                  <td>
+                    <select
+                      aria-label={`Asignación del paystub ${g.name}`}
+                      value={g.selected.assignmentId || ""}
+                      disabled={busy || !allowed}
+                      onChange={(e) =>
+                        changeReview(g.workerId, "assignmentId", e.target.value)
+                      }
+                    >
+                      <option value="">Seleccionar asignación…</option>
+                      {assignments.map((a, i) => (
+                        <option key={a.id} value={a.id}>
+                          {a.job?.level_type || `Asignación activa ${i + 1}`}
+                        </option>
+                      ))}
+                    </select>
+                  </td>
+                  <td>
+                    {g.matches ? (
+                      <button
+                        disabled={busy}
+                        onClick={() => run(() => downloadPaystub(g.stub))}
+                      >
+                        <Download size={15} />
+                        PDF · v{g.stub.revision}
+                      </button>
+                    ) : g.stub ? (
+                      <span className="concept-status-error">
+                        Final existente diferente · v{g.stub.revision}
+                      </span>
+                    ) : (
+                      <span className="concept-muted">
+                        Pendiente de generar
+                      </span>
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      {!groups.length && (
+        <p className="concept-empty">
+          Esta nómina no contiene contratistas 1099 incluidos.
+        </p>
+      )}
+      <fieldset disabled={busy || !allowed} className="concept-paystub-review">
+        <label className="concept-check">
+          <input
+            type="checkbox"
+            checked={corrections}
+            onChange={(e) => {
+              setCorrections(e.target.checked);
+              setConfirmed(false);
+            }}
+          />
+          Crear una versión corregida si un final existente tiene diferencias.
+          Se conserva el documento anterior.
+        </label>
+        {corrections && (
+          <label>
+            Motivo de la corrección
+            <textarea
+              aria-label="Motivo de corrección de paystubs"
+              minLength={5}
+              maxLength={500}
+              value={reason}
+              onChange={(e) => {
+                setReason(e.target.value);
+                setConfirmed(false);
+              }}
+            />
+          </label>
+        )}
+        <label className="concept-check">
+          <input
+            type="checkbox"
+            checked={confirmed}
+            onChange={(e) => setConfirmed(e.target.checked)}
+          />
+          Revisé los empleados, importes, proyectos, asignaciones y fecha de
+          pago. Confirmo publicar estos paystubs en el historial y portal de los
+          trabajadores.
+        </label>
+      </fieldset>
+      <div className="concept-actions concept-stage-actions">
+        <button
+          className="concept-primary"
+          disabled={
+            busy ||
+            loading ||
+            !allowed ||
+            !confirmed ||
+            !groups.length ||
+            missing.length > 0 ||
+            issues.length > 0 ||
+            (corrections && reason.trim().length < 5)
+          }
+          onClick={generate}
+        >
+          <FileCheck2 size={17} />
+          {busy ? "Procesando…" : "Generar paystubs"}
+        </button>
+        <button
+          disabled={
+            busy ||
+            !allowed ||
+            !groups.length ||
+            finals.length !== groups.length
+          }
+          onClick={zip}
+        >
+          <Download size={17} />
+          Descargar todos los PDF (.zip)
+        </button>
+      </div>
+    </section>
+  );
+}

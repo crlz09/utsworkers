@@ -12,9 +12,6 @@ import {
   calculateLine,
   newLine,
   newPayroll,
-  resolveTerms,
-  summary,
-  validateLine,
   validatePayroll,
 } from "../lib/conceptEngine";
 import {
@@ -36,10 +33,23 @@ import {
   loadConceptPayroll,
   payrollAudit,
   rememberAlias,
+  rememberConfirmedAliases,
   rememberGustoLink,
+  rememberGustoLinks,
   saveConceptPayroll,
   saveDefaults,
 } from "../lib/conceptRepository";
+import {
+  applyEmployeeTerms,
+  currentWeekEnding,
+  employeeTerms,
+  paymentIssues,
+} from "../lib/conceptWorkflow";
+import ConceptEmployees from "../components/ConceptEmployees";
+import ConceptCtsStage from "../components/ConceptCtsStage";
+import ConceptPayrollStage from "../components/ConceptPayrollStage";
+import ConceptGustoStage from "../components/ConceptGustoStage";
+import ConceptPaystubStage from "../components/ConceptPaystubStage";
 import "./ConceptPage.css";
 
 const dollars = (cents) =>
@@ -112,36 +122,7 @@ const labels = {
   physicalHours: "Physical Hours",
   grossProfit: "Gross Profit · Payroll Only",
 };
-function assignmentTerms(workerId, directory, project) {
-  const assignments = directory.assignments.filter(
-    (a) => a.worker_id === workerId,
-  );
-  const assignment = assignments.length === 1 ? assignments[0] : null;
-  const base = assignment
-    ? {
-        payRate: assignment.rate_snapshot ?? "",
-        employmentType: assignment.payment_type ?? "",
-      }
-    : {};
-  const pd = String(assignment?.per_diem_snapshot ?? "").trim();
-  if (/^(NO|0)$/i.test(pd)) base.perDiemType = "none";
-  const match = pd.match(/^\$?(\d+(?:\.\d+)?)\s*\/\s*(h|hr|hour|day)$/i);
-  if (match) {
-    base.perDiemType = match[2].toLowerCase() === "day" ? "daily" : "hourly";
-    base.perDiemRate = match[1];
-  }
-  return resolveTerms(
-    directory.defaults.find(
-      (d) => d.scope === "project" && d.scope_key === nameKey(project),
-    )?.terms,
-    {
-      ...base,
-      ...directory.defaults.find(
-        (d) => d.scope === "worker" && d.scope_key === workerId,
-      )?.terms,
-    },
-  );
-}
+const assignmentTerms = employeeTerms;
 function EditPanel({
   row,
   workers,
@@ -374,16 +355,13 @@ export default function ConceptPage() {
   const [allowed, setAllowed] = useState(null),
     [directory, setDirectory] = useState(emptyDirectory);
   const [doc, setDoc] = useState(null),
-    [week, setWeek] = useState("2026-11-29"),
+    [week, setWeek] = useState(currentWeekEnding),
     [template, setTemplate] = useState([]);
   const [error, setError] = useState(""),
     [notice, setNotice] = useState(""),
     [saveState, setSaveState] = useState("No draft selected");
-  const [query, setQuery] = useState(""),
-    [project, setProject] = useState(""),
-    [type, setType] = useState(""),
-    [exceptionsOnly, setExceptionsOnly] = useState(false),
-    [group, setGroup] = useState(true);
+  const [view, setView] = useState("payroll"),
+    [step, setStep] = useState(1);
   const [selected, setSelected] = useState(null),
     [audit, setAudit] = useState([]),
     [busy, setBusy] = useState(false);
@@ -432,7 +410,10 @@ export default function ConceptPage() {
         );
       const signature = fingerprint(snapshot);
       if (saved.current.get(snapshot.id) === signature && !reason)
-        return snapshot;
+        return {
+          ...snapshot,
+          version: versions.current.get(snapshot.id) ?? snapshot.version,
+        };
       setSaveState("Saving…");
       const record = await saveConceptPayroll(
         snapshot,
@@ -444,8 +425,14 @@ export default function ConceptPage() {
       if (
         current.current?.id === snapshot.id &&
         fingerprint(current.current) === signature
-      )
+      ) {
         setSaveState("Saved");
+        setDoc((d) =>
+          d?.id === snapshot.id && fingerprint(d) === signature
+            ? { ...d, version: record.version }
+            : d,
+        );
+      }
       setDirectory((d) => ({
         ...d,
         history: [
@@ -510,30 +497,9 @@ export default function ConceptPage() {
     },
     [],
   );
-  const issues = useMemo(() => (doc ? validatePayroll(doc) : []), [doc]);
-  const totals = useMemo(
-    () => summary(doc?.rows || [], doc?.adjustments || []),
-    [doc],
-  );
+  const issues = useMemo(() => (doc ? paymentIssues(doc) : []), [doc]);
   const locked = doc?.status !== "Draft",
     activeRow = doc?.rows.find((r) => r.id === selected);
-  const projects = [...new Set(doc?.rows.map((r) => r.project) || [])].sort();
-  const filtered = (doc?.rows || []).filter(
-    (r) =>
-      (!query ||
-        `${r.sourceName} ${directory.workers.find((w) => w.id === r.workerId)?.name || ""}`
-          .toLowerCase()
-          .includes(query.toLowerCase())) &&
-      (!project || r.project === project) &&
-      (!type || r.employmentType === type) &&
-      (!exceptionsOnly || validateLine(r, doc.rows).length),
-  );
-  if (group)
-    filtered.sort(
-      (a, b) =>
-        a.project.localeCompare(b.project) ||
-        a.sourceName.localeCompare(b.sourceName),
-    );
   function changeRow(id, key, value) {
     setDoc((d) => ({
       ...d,
@@ -541,12 +507,33 @@ export default function ConceptPage() {
         if (r.id !== id) return r;
         let patch = { [key]: value };
         if (
-          !["paymentConfirmed", "billingConfirmed", "w2Reviewed"].includes(key)
+          ![
+            "paymentConfirmed",
+            "billingConfirmed",
+            "w2Reviewed",
+            "gustoCode",
+          ].includes(key)
         )
           patch = {
             ...patch,
             paymentConfirmed: false,
-            billingConfirmed: false,
+            billingConfirmed: [
+              "workerId",
+              "project",
+              "regular",
+              "overtime",
+              "doubleTime",
+              "billRate",
+              "otBillRate",
+              "dtBillRate",
+              "serviceFee",
+              "billPerDiem",
+              "billAdjustment",
+              "billingReason",
+              "paymentIncluded",
+            ].includes(key)
+              ? false
+              : r.billingConfirmed,
             w2Reviewed: false,
           };
         if (key === "workerId")
@@ -565,7 +552,26 @@ export default function ConceptPage() {
             ...patch,
             gustoCode: "",
           };
-        return { ...r, ...patch };
+        const next = { ...r, ...patch };
+        if (
+          [
+            "regular",
+            "overtime",
+            "doubleTime",
+            "workerId",
+            "perDiemType",
+          ].includes(key) &&
+          next.perDiemType === "hourly"
+        )
+          next.eligibleHours =
+            Number(next.regular) +
+            Number(next.overtime) +
+            Number(next.doubleTime);
+        if (["workerId", "perDiemType"].includes(key)) {
+          next.perDiemOverride = "";
+          next.eligibleDays = "";
+        }
+        return next;
       }),
     }));
     setSaveState("Unsaved changes");
@@ -591,6 +597,16 @@ export default function ConceptPage() {
     saved.current.set(id, fingerprint(next));
     setDoc(next);
     setWeek(next.weekEnding);
+    setView("payroll");
+    setStep(
+      ["Exported", "Paid"].includes(next.status)
+        ? 4
+        : next.status === "Approved"
+          ? 3
+          : next.rows.length
+            ? 2
+            : 1,
+    );
     setSelected(null);
     setSaveState("Saved");
     setAudit(await payrollAudit(id));
@@ -625,15 +641,11 @@ export default function ConceptPage() {
       throw e;
     }
     setDoc(null);
+    setStep(1);
     setTemplate([]);
     gustoFile.current = null;
     setSelected(null);
     setAudit([]);
-    setQuery("");
-    setProject("");
-    setType("");
-    setExceptionsOnly(false);
-    setGroup(true);
     blocked.current = false;
     setSaveState("No draft selected");
     setNotice(
@@ -658,6 +670,7 @@ export default function ConceptPage() {
     const next = newPayroll(week);
     const record = await persist(next);
     setDoc(record);
+    setStep(1);
     setSaveState("Saved");
     setAudit([]);
   }
@@ -687,7 +700,7 @@ export default function ConceptPage() {
           directory.aliases,
         ),
         terms = assignmentTerms(match.worker?.id, directory, source.project);
-      const line = newLine(source, terms);
+      const line = applyEmployeeTerms(newLine(source, terms), terms);
       line.workerId = match.worker?.id || "";
       const people = template.filter(
         (t) =>
@@ -720,7 +733,7 @@ export default function ConceptPage() {
     const people = parseGustoTemplate(await file.text());
     gustoFile.current = file;
     setTemplate(people);
-    if (doc && !locked)
+    if (doc && ["Draft", "Reviewed", "Approved"].includes(doc.status))
       setDoc((d) => ({
         ...d,
         rows: d.rows.map((r) => {
@@ -755,6 +768,7 @@ export default function ConceptPage() {
     await persist(doc);
     const next = await persist({ ...doc, status }, reason);
     setDoc(next);
+    if (status === "Approved") setStep(3);
     setSaveState("Saved");
     setAudit(await payrollAudit(doc.id));
   }
@@ -763,17 +777,26 @@ export default function ConceptPage() {
       throw new Error("Import the original Gusto template before exporting.");
     const result = gustoCsv(doc, template, await gustoFile.current.text()),
       next = { ...doc, status: doc.status === "Paid" ? "Paid" : "Exported" };
-    await persist(
+    const record = await persist(
       next,
       `Gusto CSV generated: ${result.contractors} contractors; ${result.total} cents. Download requested.`,
     );
-    setDoc(next);
+    setDoc(record);
+    setSaveState("Saved");
+    setNotice(
+      "CSV de Gusto generado. Continúa a la etapa 4 para preparar los paystubs.",
+    );
     downloadFile(result.csv, `concept-gusto-${doc.weekEnding}.csv`);
     setAudit(await payrollAudit(doc.id));
   }
   async function invoice() {
     const csv = conceptInvoiceCsv(doc);
-    await persist(doc, "CTS invoice CSV generated. Download requested.");
+    const record = await persist(
+      doc,
+      "CTS invoice CSV generated. Download requested.",
+    );
+    setDoc(record);
+    setSaveState("Saved");
     downloadFile(csv, `concept-cts-invoice-${doc.weekEnding}.csv`);
     setAudit(await payrollAudit(doc.id));
   }
@@ -787,50 +810,84 @@ export default function ConceptPage() {
       scope,
       scope === "worker" ? activeRow.workerId : nameKey(activeRow.project),
       terms,
+      directory.defaults.find(
+        (d) =>
+          d.scope === scope &&
+          d.scope_key ===
+            (scope === "worker"
+              ? activeRow.workerId
+              : nameKey(activeRow.project)),
+      )?.version,
     );
     setDirectory(await loadConceptDirectory());
     setNotice(
       `${scope === "worker" ? "Worker" : "Project"} defaults saved for future drafts. Historical payrolls are unchanged.`,
     );
   }
-  const metrics = [
-    "workers",
-    "regular",
-    "overtime",
-    "doubleTime",
-    "physicalHours",
-    "regularPay",
-    "overtimePay",
-    "doubleTimePay",
-    "perDiem",
-    "extras",
-    "deductions",
-    "totalPay",
-    "totalBilling",
-    "grossProfit",
-  ].map((k) => [
-    labels[k],
-    ["workers", "regular", "overtime", "doubleTime", "physicalHours"].includes(
-      k,
-    )
-      ? totals[k]
-      : dollars(totals[k]),
-  ]);
-  metrics.push(
-    [
-      "Gross Margin · Payroll Only",
-      totals.grossMargin == null
-        ? "—"
-        : `${(totals.grossMargin * 100).toFixed(2)}%`,
-    ],
-    [
-      "Profit / Physical Hour",
-      totals.profitPerHour == null
-        ? "—"
-        : dollars(Math.round(totals.profitPerHour * 100)),
-    ],
-    ["Pending Exceptions", issues.length],
-  );
+  async function newWorkspace() {
+    if (blocked.current)
+      throw new Error("Recarga la nómina guardada antes de cambiar de semana.");
+    if (doc) await persist(doc);
+    await queue.current;
+    current.current = null;
+    setDoc(null);
+    setSelected(null);
+    setAudit([]);
+    setStep(1);
+    setView("payroll");
+    setWeek(currentWeekEnding());
+    setSaveState("No draft selected");
+  }
+  async function confirmCts(readOnly) {
+    if (!readOnly) {
+      const aliases = doc.rows
+        .filter((r) => r.workerId)
+        .map((r) => ({
+          source_key: nameKey(r.sourceName),
+          worker_id: r.workerId,
+        }));
+      await rememberConfirmedAliases(aliases);
+      setDoc((d) => ({
+        ...d,
+        rows: d.rows.map((r) => ({ ...r, billingConfirmed: true })),
+        adjustments: d.adjustments.map((a) => ({ ...a, confirmed: true })),
+      }));
+      setDirectory(await loadConceptDirectory());
+    }
+    setStep(2);
+  }
+  function applyRules() {
+    setDoc((d) => ({
+      ...d,
+      rows: d.rows.map((r) =>
+        r.workerId
+          ? applyEmployeeTerms(
+              r,
+              assignmentTerms(r.workerId, directory, r.project),
+            )
+          : r,
+      ),
+    }));
+    setNotice(
+      "Reglas aplicadas al borrador. Revisa los días de per diem y confirma de nuevo los pagos.",
+    );
+  }
+  function setGustoMatch(workerId, code) {
+    if (!["Draft", "Reviewed", "Approved"].includes(doc.status)) return;
+    setDoc((d) => ({
+      ...d,
+      rows: d.rows.map((r) =>
+        r.workerId === workerId ? { ...r, gustoCode: code } : r,
+      ),
+    }));
+  }
+  function reopen() {
+    const reason = window.prompt(
+      "Motivo para reabrir esta nómina (mínimo 5 caracteres):",
+    );
+    if (reason?.trim().length >= 5)
+      void run(() => transition("Draft", reason.trim()));
+  }
   if (!allowed)
     return (
       <main className="concept-page">
@@ -847,17 +904,38 @@ export default function ConceptPage() {
       </main>
     );
   return (
-    <main className="concept-page">
+    <main className="concept-page concept-workflow">
       <header className="concept-header">
         <div>
-          <p className="concept-kicker">UTS OPERATIONS / EXPERIMENTAL</p>
+          <p className="concept-kicker">UTS OPERATIONS</p>
           <h1>
-            Concept <span>Payroll Management Center</span>
+            Concept <span>Weekly Payroll Center</span>
           </h1>
-          <p>Import hours. Resolve exceptions. Review every payment.</p>
+          <p className="concept-muted">
+            De las horas CTS a los paystubs, paso a paso.
+          </p>
         </div>
         <span className="concept-pill">{doc?.status || "Workspace"}</span>
       </header>
+      <nav className="concept-workspace-tabs" aria-label="Secciones de Concept">
+        {[
+          ["payroll", "Nómina semanal"],
+          ["employees", "Empleados"],
+          ["history", "Historial"],
+        ].map(([key, label]) => (
+          <button
+            key={key}
+            aria-current={view === key ? "page" : undefined}
+            disabled={busy}
+            onClick={() => {
+              setView(key);
+              setSelected(null);
+            }}
+          >
+            {label}
+          </button>
+        ))}
+      </nav>
       {error && (
         <div role="alert" className="concept-alert">
           {error}
@@ -868,475 +946,350 @@ export default function ConceptPage() {
           {notice}
         </div>
       )}
-      <section
-        className="concept-card concept-toolbar"
-        aria-label="Payroll actions"
-      >
-        <label>
-          Week Ending
-          <input
-            type="date"
-            value={week}
-            onChange={(e) => setWeek(e.target.value)}
-            disabled={busy}
-          />
-        </label>
-        <button disabled={busy} onClick={() => run(createPayroll)}>
-          <Plus size={16} />
-          Create New Payroll
-        </button>
-        <button
-          disabled={busy || !doc || locked}
-          onClick={() => ctsInput.current.click()}
-        >
-          <Upload size={16} />
-          Import CTS Hours
-        </button>
-        <button disabled={busy} onClick={() => gustoInput.current.click()}>
-          <Upload size={16} />
-          Import Gusto Template
-        </button>
-        <button disabled={busy} onClick={() => run(cancelWorkspace)}>
-          <X size={16} />
-          Cancel
-        </button>
-        <input
-          hidden
-          ref={ctsInput}
-          type="file"
-          accept=".xlsx,.csv"
-          onChange={(e) => {
-            const f = e.target.files[0];
-            e.target.value = "";
-            void run(() => importCts(f));
-          }}
+      {view === "employees" && (
+        <ConceptEmployees
+          directory={directory}
+          onRefresh={async () => setDirectory(await loadConceptDirectory())}
+          onNotice={setNotice}
         />
-        <input
-          hidden
-          ref={gustoInput}
-          type="file"
-          accept=".csv"
-          onChange={(e) => {
-            const f = e.target.files[0];
-            e.target.value = "";
-            void run(() => importGusto(f));
-          }}
-        />
-        <span role="status" className="concept-save">
-          {saveState}
-        </span>
-      </section>
-      {doc ? (
-        <>
-          <section className="concept-card">
-            <div className="concept-section-title">
-              <h2>
-                Payroll Summary <small>{doc.weekEnding}</small>
-              </h2>
-              {totals.incomplete && (
-                <span className="concept-pill warning">
-                  Incomplete · partial totals
-                </span>
-              )}
-            </div>
-            <div className="concept-metrics">
-              {metrics.map(([label, value]) => (
-                <div key={label}>
-                  <small>{label}</small>
-                  <strong>{value}</strong>
-                </div>
-              ))}
-            </div>
-            <p className="concept-muted">
-              Worker and hour totals include UTS payroll participants. Billing
-              retains explicitly excluded CTS workers. Gross profit and margin
-              compare billing with gross payroll only. Employer taxes, insurance
-              and other expenses are excluded. These figures are not net profit.
-            </p>
-            <details>
-              <summary>Breakdown by project and employment type</summary>
-              <div className="concept-breakdowns">
-                {[
-                  ["Project", projects],
-                  ["Employment Type", ["1099", "W2", "Billing only"]],
-                ].map(([label, values]) => (
-                  <div key={label}>
-                    <h3>{label}</h3>
-                    {values.map((v) => {
-                      const s = summary(
-                        doc.rows.filter(
-                          (r) =>
-                            (label === "Project"
-                              ? r.project
-                              : r.paymentIncluded === false
-                                ? "Billing only"
-                                : r.employmentType) === v,
-                        ),
-                      );
-                      return (
-                        <p key={v}>
-                          <span>{v}</span>
-                          <b>
-                            {s.workers} workers · {dollars(s.totalPay)} payroll
-                            · {dollars(s.totalBilling)} billing
-                          </b>
-                        </p>
-                      );
-                    })}
-                  </div>
-                ))}
-              </div>
-            </details>
-          </section>
-          <section className="concept-card">
-            <div className="concept-section-title">
-              <h2>Draft Payroll</h2>
-              <span>{doc.rows.length} assignments</span>
-            </div>
-            <div className="concept-filters">
-              <input
-                aria-label="Search workers"
-                placeholder="Search workers…"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-              />
-              <select
-                aria-label="Filter project"
-                value={project}
-                onChange={(e) => setProject(e.target.value)}
-              >
-                <option value="">All projects</option>
-                {projects.map((p) => (
-                  <option key={p}>{p}</option>
-                ))}
-              </select>
-              <select
-                aria-label="Filter employment type"
-                value={type}
-                onChange={(e) => setType(e.target.value)}
-              >
-                <option value="">All types</option>
-                <option>1099</option>
-                <option>W2</option>
-              </select>
-              <label className="concept-check">
-                <input
-                  type="checkbox"
-                  checked={group}
-                  onChange={(e) => setGroup(e.target.checked)}
-                />
-                Group by project
-              </label>
-              <label className="concept-check">
-                <input
-                  type="checkbox"
-                  checked={exceptionsOnly}
-                  onChange={(e) => setExceptionsOnly(e.target.checked)}
-                />
-                Exceptions only
-              </label>
-            </div>
-            {!doc.rows.length ? (
-              <p className="concept-empty">
-                Import the original CTS report for {doc.weekEnding} to prepare
-                this draft.
-              </p>
-            ) : (
-              <div
-                className="concept-table-scroll"
-                tabIndex={0}
-                aria-label="Editable payroll table"
-              >
-                <table>
-                  <thead>
-                    <tr>
-                      {[
-                        "Worker / Project",
-                        "Type",
-                        "REG",
-                        "OT",
-                        "DT",
-                        "Pay Rate",
-                        "Bill Rate",
-                        "Per Diem",
-                        "Total Pay",
-                        "Service Fee",
-                        "Total Billing",
-                        "Validation",
-                      ].map((h) => (
-                        <th key={h}>{h}</th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {filtered.map((r) => {
-                      const a = calculateLine(r),
-                        errors = validateLine(r, doc.rows);
-                      return (
-                        <tr key={r.id}>
-                          <td>
-                            <button
-                              className="concept-worker"
-                              onClick={() => setSelected(r.id)}
-                            >
-                              {directory.workers.find(
-                                (w) => w.id === r.workerId,
-                              )?.name || r.sourceName}
-                            </button>
-                            <small>{r.project}</small>
-                          </td>
-                          <td>
-                            {r.paymentIncluded === false
-                              ? "Billing only"
-                              : r.employmentType || "Review"}
-                          </td>
-                          {[
-                            "regular",
-                            "overtime",
-                            "doubleTime",
-                            "payRate",
-                            "billRate",
-                          ].map((k) => (
-                            <td key={k}>
-                              <input
-                                aria-label={`${r.sourceName} ${k}`}
-                                type="number"
-                                min="0"
-                                step="any"
-                                inputMode="decimal"
-                                value={r[k] ?? ""}
-                                disabled={locked || busy}
-                                onChange={(e) =>
-                                  changeRow(r.id, k, e.target.value)
-                                }
-                              />
-                            </td>
-                          ))}
-                          <td>{dollars(a.perDiem)}</td>
-                          <td>
-                            <strong>{dollars(a.totalPay)}</strong>
-                          </td>
-                          <td>{dollars(a.serviceFee)}</td>
-                          <td>{dollars(a.totalBilling)}</td>
-                          <td>
-                            <button
-                              className={
-                                errors.length
-                                  ? "concept-status-error"
-                                  : "concept-status-ok"
-                              }
-                              onClick={() => setSelected(r.id)}
-                            >
-                              {errors.length
-                                ? `${errors.length} exceptions`
-                                : "Ready"}
-                            </button>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            )}
-            <details open={issues.length > 0}>
-              <summary>
-                Validation · {issues.length} critical exceptions
-              </summary>
-              <ul className="concept-exceptions">
-                {issues.map((issue, i) => (
-                  <li key={i}>
-                    {issue.id ? (
-                      <button onClick={() => setSelected(issue.id)}>
-                        {doc.rows.find((r) => r.id === issue.id)?.sourceName}:{" "}
-                        {issue.message}
-                      </button>
-                    ) : (
-                      issue.message
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </details>
-          </section>
-          <section className="concept-card">
-            <h2>CTS Invoice Adjustments</h2>
-            <p className="concept-muted">
-              Footer per diem charges from CTS are billed separately from worker
-              per diem. Verify each charge.
-            </p>
-            {doc.adjustments.map((a, i) => (
-              <div className="concept-adjustment" key={i}>
-                <span>{a.description}</span>
-                <strong>{dollars(Math.round(Number(a.amount) * 100))}</strong>
-                <label className="concept-check">
-                  <input
-                    type="checkbox"
-                    checked={a.confirmed}
-                    disabled={locked || busy}
-                    onChange={(e) =>
-                      setDoc((d) => ({
-                        ...d,
-                        adjustments: d.adjustments.map((v, j) =>
-                          j === i ? { ...v, confirmed: e.target.checked } : v,
-                        ),
-                      }))
-                    }
-                  />
-                  Verified
-                </label>
-              </div>
-            ))}
-            <label>
-              Invoice Reconciliation Reason
-              <textarea
-                value={doc.reconciliationReason || ""}
-                disabled={locked || busy}
-                onChange={(e) =>
-                  setDoc((d) => ({
-                    ...d,
-                    reconciliationReason: e.target.value,
-                  }))
-                }
-              />
-            </label>
-          </section>
-          <section className="concept-card concept-actions">
-            <button
-              disabled={busy || locked || issues.length > 0}
-              onClick={() => run(() => transition("Reviewed"))}
-            >
-              Mark Reviewed
-            </button>
-            <button
-              disabled={busy || doc.status !== "Reviewed" || issues.length > 0}
-              onClick={() => run(() => transition("Approved"))}
-            >
-              Approve Payroll
-            </button>
-            <button
-              disabled={
-                busy ||
-                !["Approved", "Exported", "Paid"].includes(doc.status) ||
-                issues.length > 0
-              }
-              onClick={() => run(exportGusto)}
-            >
-              <Download size={16} />
-              Export to Gusto
-            </button>
-            <button
-              disabled={
-                busy ||
-                !["Approved", "Exported", "Paid"].includes(doc.status) ||
-                issues.length > 0
-              }
-              onClick={() => run(invoice)}
-            >
-              Generate CTS Invoice
-            </button>
-            {doc.status === "Exported" && (
-              <button
-                disabled={busy}
-                onClick={() => {
-                  if (
-                    window.confirm(
-                      "Confirm that payment was completed outside Concept. This action does not execute payments.",
-                    )
-                  )
-                    void run(() =>
-                      transition("Paid", "Explicitly confirmed paid"),
-                    );
-                }}
-              >
-                Confirm Paid
-              </button>
-            )}
-            {locked && (
-              <button
-                disabled={busy}
-                onClick={() => {
-                  const reason = window.prompt(
-                    "Reason for reopening this payroll (at least 5 characters):",
-                  );
-                  if (reason?.trim().length >= 5)
-                    void run(() => transition("Draft", reason.trim()));
-                }}
-              >
-                Reopen for Revision
-              </button>
-            )}
-            <button disabled={busy} onClick={() => run(() => persist(doc))}>
-              Save Now
-            </button>
-            <button
-              disabled={busy || !versions.current.has(doc.id)}
-              onClick={() => run(() => openPayroll(doc.id))}
-            >
-              <RefreshCw size={16} />
-              Reload Saved
-            </button>
-          </section>
-        </>
-      ) : (
-        <section className="concept-card concept-empty">
-          <h2>Prepare a new payroll</h2>
-          <p>
-            Select a Sunday Week Ending and create a draft, or open a saved
-            payroll below.
-          </p>
-        </section>
       )}
-      <section className="concept-card">
-        <h2>Payroll History</h2>
-        <div className="concept-history">
-          {directory.history.map((h) => (
+      {view === "payroll" && (
+        <>
+          <section
+            className="concept-card concept-toolbar"
+            aria-label="Acciones de nómina semanal"
+          >
+            {doc ? (
+              <>
+                <div className="concept-selected-week">
+                  <small>WEEK ENDING</small>
+                  <strong>{doc.weekEnding}</strong>
+                </div>
+                <button disabled={busy} onClick={() => run(newWorkspace)}>
+                  <Plus size={16} />
+                  Nueva nómina
+                </button>
+              </>
+            ) : (
+              <>
+                <label>
+                  CTS Week Ending
+                  <input
+                    aria-label="Week Ending"
+                    type="date"
+                    value={week}
+                    disabled={busy}
+                    onChange={(e) => setWeek(e.target.value)}
+                  />
+                </label>
+                <button
+                  className="concept-primary"
+                  disabled={busy}
+                  onClick={() => run(createPayroll)}
+                >
+                  <Plus size={16} />
+                  Crear nómina
+                </button>
+              </>
+            )}
+            {doc && (
+              <button disabled={busy} onClick={() => run(() => persist(doc))}>
+                Guardar ahora
+              </button>
+            )}
+            {doc && (
+              <button
+                disabled={busy || !versions.current.has(doc.id)}
+                onClick={() => run(() => openPayroll(doc.id))}
+              >
+                <RefreshCw size={16} />
+                Recargar guardado
+              </button>
+            )}
             <button
-              disabled={busy}
-              key={h.id}
-              onClick={() => run(() => openPayroll(h.id))}
+              disabled={busy || !doc}
+              onClick={() => run(cancelWorkspace)}
             >
-              {h.week_ending}
-              <span>
-                {h.status} · v{h.version}
-              </span>
+              <X size={16} />
+              Cancel
             </button>
-          ))}
-          {!directory.history.length && <p>No Concept payrolls saved.</p>}
-        </div>
-        {doc && (
-          <details>
-            <summary>
-              Audit trail · {audit.length} events{" "}
+            <span role="status" className="concept-save">
+              {saveState}
+            </span>
+          </section>
+          <nav className="concept-steps" aria-label="Proceso de nómina semanal">
+            {[
+              [1, "Cargar CTS", "Horas y empleados"],
+              [2, "Nómina UTS", "Tarifas y per diem"],
+              [3, "CSV de Gusto", "Revisar y exportar"],
+              [4, "Paystubs", "Generar y descargar"],
+            ].map(([n, title, hint]) => {
+              const disabled =
+                busy ||
+                (n > 1 && !doc?.rows.length) ||
+                (n === 3 &&
+                  !["Approved", "Exported", "Paid"].includes(doc?.status)) ||
+                (n === 4 && !["Exported", "Paid"].includes(doc?.status));
+              return (
+                <button
+                  key={n}
+                  className={step === n ? "active" : ""}
+                  aria-current={step === n ? "step" : undefined}
+                  disabled={disabled}
+                  onClick={() => {
+                    setStep(n);
+                    setSelected(null);
+                  }}
+                >
+                  <span className="concept-step-number">{n}</span>
+                  <span>
+                    <strong>{title}</strong>
+                    <small>{hint}</small>
+                  </span>
+                </button>
+              );
+            })}
+          </nav>
+          <input
+            hidden
+            ref={ctsInput}
+            type="file"
+            accept=".xlsx,.csv"
+            onChange={(e) => {
+              const f = e.target.files[0];
+              e.target.value = "";
+              void run(() => importCts(f));
+            }}
+          />
+          <input
+            hidden
+            ref={gustoInput}
+            type="file"
+            accept=".csv"
+            onChange={(e) => {
+              const f = e.target.files[0];
+              e.target.value = "";
+              void run(() => importGusto(f));
+            }}
+          />
+          {!doc ? (
+            <section className="concept-card concept-empty">
+              <Upload size={36} />
+              <h2>Prepara la nómina de la semana</h2>
+              <p>
+                Selecciona un domingo Week Ending y crea la nómina. También
+                puedes continuar una nómina guardada desde Historial.
+              </p>
+              <button disabled={busy} onClick={() => setView("history")}>
+                Ver historial
+              </button>
+            </section>
+          ) : (
+            <>
+              {step === 1 && (
+                <ConceptCtsStage
+                  key={doc.id}
+                  doc={doc}
+                  directory={directory}
+                  busy={busy}
+                  onImport={() => ctsInput.current.click()}
+                  onChange={changeRow}
+                  onEdit={setSelected}
+                  onReason={(value) =>
+                    setDoc((d) => ({ ...d, reconciliationReason: value }))
+                  }
+                  onConfirm={(readOnly) => run(() => confirmCts(readOnly))}
+                />
+              )}
+              {step === 2 && (
+                <ConceptPayrollStage
+                  key={doc.id}
+                  doc={doc}
+                  directory={directory}
+                  busy={busy}
+                  issues={issues}
+                  onChange={changeRow}
+                  onEdit={setSelected}
+                  onApply={applyRules}
+                  onConfirmRows={(ids) =>
+                    setDoc((d) => ({
+                      ...d,
+                      rows: d.rows.map((r) =>
+                        ids.includes(r.id)
+                          ? { ...r, paymentConfirmed: true }
+                          : r,
+                      ),
+                    }))
+                  }
+                  onTransition={(status) => run(() => transition(status))}
+                  onEmployees={() => setView("employees")}
+                  onReopen={reopen}
+                />
+              )}
+              {step === 3 && (
+                <>
+                  <ConceptGustoStage
+                    doc={doc}
+                    template={template}
+                    directory={directory}
+                    busy={busy}
+                    onImport={() => gustoInput.current.click()}
+                    onMatch={setGustoMatch}
+                    onExport={() => run(exportGusto)}
+                    onRemember={() =>
+                      run(async () => {
+                        if (validatePayroll(doc).length)
+                          throw new Error(
+                            "Revisa las coincidencias antes de guardarlas.",
+                          );
+                        await persist(doc);
+                        await rememberGustoLinks(doc.rows);
+                        setDirectory(await loadConceptDirectory());
+                        setNotice(
+                          "Coincidencias de Gusto guardadas para próximas semanas.",
+                        );
+                      })
+                    }
+                    onBack={() => setStep(2)}
+                  />
+                  {["Exported", "Paid"].includes(doc.status) && (
+                    <div className="concept-actions concept-stage-actions">
+                      <button
+                        className="concept-primary"
+                        disabled={busy}
+                        onClick={() => setStep(4)}
+                      >
+                        Continuar a paystubs
+                      </button>
+                    </div>
+                  )}
+                  <section className="concept-card">
+                    <details>
+                      <summary>Exportación de facturación CTS</summary>
+                      <p className="concept-muted">
+                        Opcional: archivo de facturación separado del CSV de
+                        pagos de Gusto.
+                      </p>
+                      <button
+                        disabled={
+                          busy ||
+                          !["Approved", "Exported", "Paid"].includes(
+                            doc.status,
+                          ) ||
+                          validatePayroll(doc).length > 0
+                        }
+                        onClick={() => run(invoice)}
+                      >
+                        <Download size={16} />
+                        Generar factura CTS
+                      </button>
+                    </details>
+                  </section>
+                </>
+              )}
+              {step === 4 && (
+                <ConceptPaystubStage
+                  key={`${doc.id}:${doc.version}`}
+                  doc={doc}
+                  directory={directory}
+                  onWorking={setBusy}
+                  onGenerated={async () => setAudit(await payrollAudit(doc.id))}
+                />
+              )}
+              {step === 4 && doc.status === "Exported" && (
+                <section className="concept-card">
+                  <details>
+                    <summary>Estado del pago fuera de Concept</summary>
+                    <p className="concept-muted">
+                      Exportar un CSV o generar un paystub no ejecuta pagos.
+                      Marca el pago solo cuando se haya completado en Gusto.
+                    </p>
+                    <button
+                      disabled={busy}
+                      onClick={() => {
+                        if (
+                          window.confirm(
+                            "¿Confirmas que el pago se completó fuera de Concept?",
+                          )
+                        )
+                          void run(() =>
+                            transition("Paid", "Explicitly confirmed paid"),
+                          );
+                      }}
+                    >
+                      Confirmar pago completado
+                    </button>
+                  </details>
+                </section>
+              )}
+            </>
+          )}
+        </>
+      )}
+      {view === "history" && (
+        <section className="concept-card">
+          <div className="concept-section-title">
+            <div>
+              <p className="concept-kicker">NÓMINAS GUARDADAS</p>
+              <h2>Historial</h2>
+            </div>
+            <button disabled={busy} onClick={() => run(newWorkspace)}>
+              <Plus size={16} />
+              Nueva nómina
+            </button>
+          </div>
+          <div className="concept-history">
+            {directory.history.map((h) => (
+              <button
+                disabled={busy}
+                key={h.id}
+                onClick={() => run(() => openPayroll(h.id))}
+              >
+                <strong>{h.week_ending}</strong>
+                <span>
+                  {h.status} · v{h.version}
+                </span>
+              </button>
+            ))}
+            {!directory.history.length && (
+              <p className="concept-empty">
+                Todavía no hay nóminas de Concept guardadas.
+              </p>
+            )}
+          </div>
+          {doc && (
+            <details>
+              <summary>
+                Auditoría de {doc.weekEnding} · {audit.length} eventos
+              </summary>
               <button
                 disabled={busy}
                 onClick={() =>
                   run(async () => setAudit(await payrollAudit(doc.id)))
                 }
               >
-                Refresh
+                Actualizar auditoría
               </button>
-            </summary>
-            {audit.map((a) => (
-              <details key={a.id}>
-                <summary>
-                  {new Date(a.created_at).toLocaleString()} · {a.action}
-                </summary>
-                <p>Responsible user: {a.actor}</p>
-                <p>{a.reason}</p>
-                <pre>
-                  {JSON.stringify(
-                    { before: a.old_value, after: a.new_value },
-                    null,
-                    2,
-                  )}
-                </pre>
-              </details>
-            ))}
-          </details>
-        )}
-      </section>
-      {activeRow && (
+              {audit.map((a) => (
+                <details key={a.id}>
+                  <summary>
+                    {new Date(a.created_at).toLocaleString()} · {a.action}
+                  </summary>
+                  <p>{a.reason}</p>
+                  <pre>
+                    {JSON.stringify(
+                      { before: a.old_value, after: a.new_value },
+                      null,
+                      2,
+                    )}
+                  </pre>
+                </details>
+              ))}
+            </details>
+          )}
+        </section>
+      )}
+      {activeRow && view === "payroll" && (
         <EditPanel
           key={activeRow.id}
           row={activeRow}
@@ -1354,9 +1307,7 @@ export default function ConceptPage() {
                   activeRow.workerId,
                 );
               setDirectory(await loadConceptDirectory());
-              setNotice(
-                "Confirmed CTS equivalence and selected Gusto match saved.",
-              );
+              setNotice("Coincidencia confirmada y guardada.");
             })
           }
           onDefault={(scope) => run(() => permanentDefault(scope))}
