@@ -1,0 +1,41 @@
+/* Keep the desktop navigation and print tables; tablets prioritize workers. */
+.projects-tablet-nav,.projects-worker-sort{display:none}
+@media screen and (max-width:1366px){
+ .jobs-test-shell .dashboard-layout{grid-template-columns:minmax(0,1fr)}
+ .jobs-test-shell .dashboard-layout>.side-nav{display:none}
+ .jobs-test-shell .projects-tablet-nav{display:block;padding:16px 20px;border-radius:16px}
+ .projects-tablet-nav label,.projects-worker-sort label{display:grid;gap:7px;font-size:12px;font-weight:700;color:#64748b;min-width:0}
+ .projects-tablet-nav select,.projects-worker-sort select{width:100%;max-width:100%;min-width:0;min-height:44px;font-size:16px;border:1px solid #cbd5e1;border-radius:10px;padding:10px;background:#fff;color:#0f172a}
+ .jobs-test-shell .hero-card{padding:18px 22px;border-radius:18px}
+ .jobs-test-shell .hero-title{font-size:28px}
+ .jobs-test-shell .view-panel{min-width:0;padding:20px;border-radius:18px}
+ .jobs-test-shell .master-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .jobs-test-shell .projects-worker-sort{display:flex;align-items:flex-end;flex-wrap:wrap;gap:10px;margin-bottom:16px}
+ .projects-worker-sort label{flex:1 1 200px}
+ .jobs-test-shell .project-workers-scroll,.jobs-test-shell .project-orders-scroll{position:relative;overflow:visible}
+ .jobs-test-shell .cts-candidate-table,.jobs-test-shell .project-orders-table,
+ .jobs-test-shell .cts-candidate-table tbody,.jobs-test-shell .project-orders-table tbody{display:block;width:100%;min-width:0;table-layout:auto;white-space:normal}
+ .jobs-test-shell .cts-candidate-table colgroup{display:none}
+ .jobs-test-shell .cts-candidate-table thead,.jobs-test-shell .project-orders-table thead{position:absolute;display:block;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ .jobs-test-shell .cts-candidate-table tr,.jobs-test-shell .project-orders-table tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;padding:18px;margin-bottom:14px;border:1px solid #dce6ef;border-radius:14px;background:#fff}
+ .jobs-test-shell .cts-candidate-table td,.jobs-test-shell .project-orders-table td{display:grid;align-content:start;gap:7px;padding:0;min-width:0;border:0;white-space:normal;overflow-wrap:anywhere;font-size:14px}
+ .jobs-test-shell .cts-candidate-table td[data-label]::before,.jobs-test-shell .project-orders-table td[data-label]::before{content:attr(data-label);font-size:12px;font-weight:650;color:#64748b}
+ .jobs-test-shell .cts-candidate-table .project-worker-person,.jobs-test-shell .cts-candidate-table .project-worker-project{grid-column:1/-1}
+ .jobs-test-shell .candidate-name{font-size:17px}
+ .jobs-test-shell .candidate-contact{font-size:14px;margin-top:2px}
+ .jobs-test-shell .cts-candidate-table .project-worker-modified{grid-column:1/-1;border-top:1px solid #e6edf2;padding-top:12px}
+ .jobs-test-shell .project-orders-table td:nth-child(2){grid-column:1/-1;order:-1}
+ .jobs-test-shell .table-project-name{white-space:normal;overflow-wrap:anywhere;text-align:left;min-height:44px}
+ .jobs-test-shell .btn,.jobs-test-shell .mini-action-btn{min-height:44px}
+ .jobs-test-shell .cts-candidate-table .candidate-compensation-edit{width:44px;height:44px;flex-basis:44px}
+ .jobs-test-shell .cts-candidate-table input,.jobs-test-shell .cts-candidate-table select,
+ .jobs-test-shell .search-box input{min-height:44px!important;font-size:16px!important;max-width:100%;min-width:0}
+ .jobs-test-shell .cts-candidate-table .select{width:100%}
+ .jobs-test-shell .job-detail-header,.jobs-test-shell .job-candidates-header,.jobs-test-shell .view-header{flex-wrap:wrap}
+ .jobs-test-shell :focus-visible{outline:3px solid #49a4df;outline-offset:3px}
+}
+@media screen and (max-width:600px){
+ .jobs-test-shell .master-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .jobs-test-shell .view-panel{padding:14px}
+ .jobs-test-shell .cts-candidate-table tr,.jobs-test-shell .project-orders-table tr{padding:14px;gap:12px}
+}

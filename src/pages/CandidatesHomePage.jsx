@@ -1,3 +1,4 @@
+import "./CandidatesTablet.css";
 import React, { useEffect, useMemo, useState } from "react";
 import { ArrowDown, ArrowRight, ArrowUp, ArrowUpDown, Loader2, Search, UserPlus, UserRound } from "lucide-react";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -110,6 +111,12 @@ export default function CandidatesHomePage() {
         <section className="candidates-directory">
           <div className="candidates-directory-head">
             <div><h2>Candidate directory</h2><span>{filteredCandidates.length} result{filteredCandidates.length === 1 ? "" : "s"}</span></div>
+            <label className="candidates-tablet-sort">Sort candidates
+              <select aria-label="Sort candidates" value={sort} onChange={(event) => { const params = new URLSearchParams(location.search); params.set("sort",event.target.value); navigate(`${location.pathname}?${params}`,{replace:true}); }}>
+                <option value="registered_desc">Newest registered</option><option value="registered_asc">Oldest registered</option>
+                {[["name","Name"],["email","Email"],["phone","Phone"],["state","State"],["status","Status"]].map(([field,label]) => <React.Fragment key={field}><option value={`${field}_asc`}>{label} · A–Z</option><option value={`${field}_desc`}>{label} · Z–A</option></React.Fragment>)}
+              </select>
+            </label>
           </div>
           {loading ? <div className="candidates-home-empty"><span><Loader2 className="spin" size={22} /><br />Loading candidates...</span></div> : error ? <div className="candidates-home-empty" style={{ color: "#b91c1c" }}>{error}</div> : filteredCandidates.length ? (
             <div className="candidates-list">
@@ -118,11 +125,11 @@ export default function CandidatesHomePage() {
                 <div key={candidate.id} className="candidate-directory-row">
                   <button className="candidate-directory-avatar" type="button" onClick={() => openCandidate(candidate.id)} aria-label={`Open ${candidate.name || "candidate"} details`}><UserRound size={20} /></button>
                   <button className="candidate-directory-name" type="button" onClick={() => openCandidate(candidate.id)}>{candidate.name || "Unnamed candidate"}</button>
-                  <span className="candidate-directory-cell candidate-directory-email" title={candidate.email || ""}>{candidate.email || "—"}</span>
-                  <span className="candidate-directory-cell candidate-directory-phone">{candidate.phone || "—"}</span>
-                  <span className="candidate-directory-cell candidate-directory-state">{candidate.state || "—"}</span>
+                  <span data-label="Email" className="candidate-directory-cell candidate-directory-email" title={candidate.email || ""}>{candidate.email || "—"}</span>
+                  <span data-label="Phone" className="candidate-directory-cell candidate-directory-phone">{candidate.phone || "—"}</span>
+                  <span data-label="State" className="candidate-directory-cell candidate-directory-state">{candidate.state || "—"}</span>
                   <span className="candidate-directory-status">{getCandidateStatusLabel(candidate)}</span>
-                  <span className="candidate-directory-cell candidate-directory-registered">{candidate.created_at ? new Intl.DateTimeFormat("en-US", { dateStyle: "medium" }).format(new Date(candidate.created_at)) : "—"}</span>
+                  <span data-label="Registered" className="candidate-directory-cell candidate-directory-registered">{candidate.created_at ? new Intl.DateTimeFormat("en-US", { dateStyle: "medium" }).format(new Date(candidate.created_at)) : "—"}</span>
                   <button className="candidate-directory-open" type="button" onClick={() => openCandidate(candidate.id)} aria-label={`Open ${candidate.name || "candidate"} record`}><ArrowRight size={18} /></button>
                 </div>
               ))}

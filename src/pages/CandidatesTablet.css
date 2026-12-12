@@ -1,0 +1,27 @@
+.candidates-tablet-sort{display:none}
+@media screen and (max-width:1366px){
+ .candidates-home-page .candidates-home-shell{container:candidates / inline-size}
+ .candidates-home-page .candidate-directory-columns{display:none}
+ .candidates-home-page .candidates-directory-head{flex-wrap:wrap;align-items:center}
+ .candidates-home-page .candidates-tablet-sort{display:grid;gap:6px;font-size:12px;font-weight:650;color:#64748b}
+ .candidates-tablet-sort select{min-height:44px;max-width:100%;border:1px solid #cbd5e1;border-radius:9px;padding:9px;font:inherit;font-size:16px;color:#172033;background:#fff}
+ .candidates-home-page .candidates-list{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;padding:16px}
+ .candidates-home-page .candidate-directory-row{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:9px 12px;padding:16px;border:1px solid #dfe7ef;border-radius:12px;align-items:center;min-width:0}
+ .candidates-home-page .candidate-directory-avatar{grid-column:1;grid-row:1;width:44px;height:44px}
+ .candidates-home-page .candidate-directory-name{grid-column:2;grid-row:1;white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;min-height:44px;font-size:16px;line-height:1.5}
+ .candidates-home-page .candidate-directory-open{grid-column:3;grid-row:1;width:44px;height:44px;background:#f1f6fc}
+ .candidates-home-page .candidate-directory-cell{display:block;grid-column:2/-1;white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;line-height:1.6;font-size:14px}
+ .candidates-home-page .candidate-directory-cell::before{content:attr(data-label) ": ";font-size:12px;color:#7b8b9e}
+ .candidates-home-page .candidate-directory-status{display:block;grid-column:2/-1;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+ .candidates-home-page .candidates-add{min-height:44px}
+ .candidates-home-page .candidates-local-search{margin-bottom:0}
+ .candidates-home-page .candidates-local-search input{font-size:16px;min-height:48px}
+ .candidates-home-page :focus-visible{outline:3px solid #49a4df;outline-offset:3px}
+ @container candidates (min-width:900px){.candidates-home-page .candidates-list{grid-template-columns:repeat(2,minmax(0,1fr))}}
+}
+@media screen and (max-width:600px){
+ .candidates-home-page .candidates-directory-head{align-items:stretch}
+ .candidates-home-page .candidates-tablet-sort select{width:100%}
+ .candidates-home-page .candidates-list{padding:10px}
+ .candidates-home-page .candidate-directory-row{padding:12px;gap:8px}
+}

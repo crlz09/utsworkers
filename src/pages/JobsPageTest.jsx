@@ -1,3 +1,4 @@
+import "./ProjectsTablet.css";
 import CandidateCompensationEditor, { CandidateCompensationInputs } from "../components/CandidateCompensationEditor";
 import { candidateCompensationPayload, profileRateForAssignment, perDiemValue } from "../lib/candidateCompensation";
 import useHiringModeDialog from "../components/useHiringModeDialog";
@@ -1199,7 +1200,13 @@ function CandidateTable({ candidates, onOpenJob, mode = "admin", onCandidateSave
   }
 
   return (
-    <div className="table-scroll">
+    <div className="table-scroll project-workers-scroll">
+      <div className="projects-worker-sort">
+        <label>Sort workers by<select aria-label="Sort project workers" value={sortConfig.key} onChange={(e) => onSort(e.target.value)}>
+          <option value="name">Name</option><option value="project">Project</option><option value="status">Status</option><option value="placement_fee">Placement fee</option><option value="last_modified">Last modified</option>
+        </select></label>
+        <button className="btn white" type="button" onClick={() => onSort(sortConfig.key)} aria-label="Reverse worker sort order">{sortConfig.direction === "asc" ? <ArrowUp size={16}/> : <ArrowDown size={16}/>} {sortConfig.direction === "asc" ? "Ascending" : "Descending"}</button>
+      </div>
       <table className="cts-candidate-table">
         <colgroup>
           <col style={{ width: mode === "admin" ? "20%" : "27%" }} />
@@ -1235,14 +1242,14 @@ function CandidateTable({ candidates, onOpenJob, mode = "admin", onCandidateSave
 
             return (
               <tr key={candidate.id}>
-                <td>
+                <td className="project-worker-person">
                   <div className="candidate-name">{profileUrl ? <a href={profileUrl} style={{ color: "inherit" }}>{candidateName}</a> : candidateName}</div>
                   <div className="candidate-contact">
                     <span className="candidate-contact-line">{candidate.phone_snapshot || worker.phone || "No phone"}</span>
                     <span className="candidate-contact-line">{worker.email || "No email"}</span>
                   </div>
                 </td>
-                <td>
+                <td data-label="Project" className="project-worker-project">
                   <button
                     className="table-project-name"
                     type="button"
@@ -1255,11 +1262,12 @@ function CandidateTable({ candidates, onOpenJob, mode = "admin", onCandidateSave
                     <div className="table-muted-xs" style={{ marginTop: 5 }}>{projectLocation}</div>
                   ) : null}
                 </td>
-                {canAdminEdit ? <>{["rate_snapshot", "per_diem_snapshot", "payment_type"].map((field) => <td key={field}><CandidateCompensationEditor field={field} key={`${candidate.id}:${candidate.updated_at}:${field}`} candidate={candidate} onSave={onCandidateSave} saving={!!savingIds[`${candidate.id}:${field === "per_diem_snapshot" ? field : "compensation"}`]} /></td>)}</> : null}
-                <td>
+                {canAdminEdit ? <>{["rate_snapshot", "per_diem_snapshot", "payment_type"].map((field) => <td key={field} data-label={{rate_snapshot:"Rate per hour",per_diem_snapshot:"Per diem",payment_type:"Hiring method"}[field]}><CandidateCompensationEditor field={field} key={`${candidate.id}:${candidate.updated_at}:${field}`} candidate={candidate} onSave={onCandidateSave} saving={!!savingIds[`${candidate.id}:${field === "per_diem_snapshot" ? field : "compensation"}`]} /></td>)}</> : null}
+                <td data-label="Status">
                   {canEditStatus ? (
                     <select
                       className="select"
+                      aria-label={`Status of ${candidateName}`}
                       value={candidate.candidate_status || "sourced"}
                       onChange={(event) => {
                         onCandidateSave({ ...candidate, candidate_status: event.target.value }, "candidate_status");
@@ -1281,7 +1289,7 @@ function CandidateTable({ candidates, onOpenJob, mode = "admin", onCandidateSave
                     {formatStatus(candidate.candidate_status)}
                   </span>
                 </td>
-                <td className="table-muted-xs placement-fee-cell">
+                <td data-label="Placement fee" className="table-muted-xs placement-fee-cell">
                   {candidate.hiring_mode === "owned" ? <span>No placement fee</span> : canAdminEdit ? (
                     candidate.placement_fee_paid ? <span className="status-pill placed">Paid</span> : String(candidate.candidate_status || "").toLowerCase() === "placed" ? <button className="mini-action-btn warning" type="button" onClick={() => onPlacementPaidToggle?.(candidate)} disabled={!!savingIds[`${candidate.id}:placement_fee_paid`]}>{savingIds[`${candidate.id}:placement_fee_paid`] ? "Saving..." : "Mark Paid"}</button> : <><span className="status-pill other">Pending</span><div style={{ marginTop: 5 }}>Available when placed</div></>
                   ) : (
@@ -1289,7 +1297,7 @@ function CandidateTable({ candidates, onOpenJob, mode = "admin", onCandidateSave
                   )}
                   {candidate.placement_fee_invoice_number ? <div className="placement-fee-invoice"><span>Invoice:</span><span className="placement-fee-invoice-number">{candidate.placement_fee_invoice_number}</span></div> : null}
                 </td>
-                <td className="table-muted-xs">
+                <td data-label="Last modified" className="table-muted-xs project-worker-modified">
                   <div className="candidate-modified-date">{lastModified.date}</div>
                   {lastModified.time ? <div className="candidate-modified-time">{lastModified.time}</div> : null}
                   {canAdminEdit ? (
@@ -1320,8 +1328,8 @@ function JobsTable({ jobs, candidateCounts, onOpenJob }) {
   }
 
   return (
-    <div className="table-scroll">
-      <table>
+    <div className="table-scroll project-orders-scroll">
+      <table className="project-orders-table">
         <thead>
           <tr>
             <th>Qty</th>
@@ -1338,8 +1346,8 @@ function JobsTable({ jobs, candidateCounts, onOpenJob }) {
         <tbody>
           {jobs.map((job) => (
             <tr key={job.id}>
-              <td className="table-muted">{job.qty ?? "—"}</td>
-              <td>
+              <td data-label="Qty" className="table-muted">{job.qty ?? "—"}</td>
+              <td data-label="Project">
                 <button
                   className="table-project-name"
                   type="button"
@@ -1351,13 +1359,13 @@ function JobsTable({ jobs, candidateCounts, onOpenJob }) {
                   <div className="table-muted-xs" style={{ marginTop: 5 }}>Code: {job.job_code}</div>
                 ) : null}
               </td>
-              <td className="table-muted-xs">{job.city || "—"}</td>
-              <td className="table-muted-xs">{job.state || "—"}</td>
-              <td className="table-muted">{job.start_text || formatDateOnly(job.order_date)}</td>
-              <td className="table-muted">{job.bd_rep || "—"}</td>
-              <td><span className="status-pill other">{formatStatus(job.status || "open")}</span></td>
-              <td className="table-muted">{candidateCounts[job.id] || 0}</td>
-              <td className="table-muted">{formatDateTime(job.updated_at || job.created_at)}</td>
+              <td data-label="City" className="table-muted-xs">{job.city || "—"}</td>
+              <td data-label="State" className="table-muted-xs">{job.state || "—"}</td>
+              <td data-label="Start" className="table-muted">{job.start_text || formatDateOnly(job.order_date)}</td>
+              <td data-label="BD Rep" className="table-muted">{job.bd_rep || "—"}</td>
+              <td data-label="Status"><span className="status-pill other">{formatStatus(job.status || "open")}</span></td>
+              <td data-label="Workers" className="table-muted">{candidateCounts[job.id] || 0}</td>
+              <td data-label="Last modified" className="table-muted">{formatDateTime(job.updated_at || job.created_at)}</td>
             </tr>
           ))}
         </tbody>
@@ -1626,7 +1634,7 @@ function JobDetailView({
   const isAdmin = mode === "admin";
 
   if (!job) {
-    return <div className="empty-state">Select a CTS job from the left navigation.</div>;
+    return <div className="empty-state">Choose a project to review its workers.</div>;
   }
 
   const saveJobField = async (field, value) => {
@@ -2364,8 +2372,8 @@ export default function JobsPageTest({ mode = "admin" }) {
   }, [activeView, selectedJob]);
 
   const activeSubtitle = useMemo(() => {
-    if (activeView.type === "candidate") return "Select a column heading to organize candidates in ascending or descending order.";
-    if (activeView.type === "jobs") return "Select any project from the left navigation or open its full detail page.";
+    if (activeView.type === "candidate") return "Sort workers by name, project, status, placement fee or last modified.";
+    if (activeView.type === "jobs") return "Choose a project to review its workers or open its full detail page.";
     return "";
   }, [activeView.type]);
 
@@ -2374,7 +2382,7 @@ export default function JobsPageTest({ mode = "admin" }) {
   useEffect(() => {
     if (activeView.type !== "job" || !jobsListOpen) return;
     const selectedJobButton = jobNavRefs.current[activeView.jobId];
-    selectedJobButton?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    if (selectedJobButton?.getClientRects().length) selectedJobButton.scrollIntoView({ block: "nearest", inline: "nearest" });
   }, [activeView, jobsListOpen]);
 
   const openJobView = (jobId) => {
@@ -2428,6 +2436,21 @@ export default function JobsPageTest({ mode = "admin" }) {
           </section>
         ) : null}
 
+        <nav className="glass-card projects-tablet-nav" aria-label="Project selection">
+          <label>Project or worker view
+            <select aria-label="Choose project or worker view" value={activeView.type === "job" ? `job:${activeView.jobId}` : activeView.type === "jobs" ? "jobs" : "candidates"} onChange={(event) => {
+              const value = event.target.value;
+              if (value.startsWith("job:")) openJobView(value.slice(4));
+              else setActiveView(value === "jobs" ? {type:"jobs"} : {type:"candidate",status:"all"});
+            }}>
+              <option value="candidates">All candidates ({summary.totalCandidates})</option>
+              <option value="jobs">All projects ({summary.totalJobs})</option>
+              <optgroup label="Projects">
+                {jobs.map((job) => <option key={job.id} value={`job:${job.id}`}>{job.level_type || "Untitled job"} · {[job.city,job.state].filter(Boolean).join(", ") || "No location"} · {candidateCounts[job.id] || 0} {candidateCounts[job.id] === 1 ? "worker" : "workers"}</option>)}
+              </optgroup>
+            </select>
+          </label>
+        </nav>
         <section className="dashboard-layout">
           <aside className="glass-card side-nav" aria-label="CTS dashboard sections">
             <div className="side-section">
