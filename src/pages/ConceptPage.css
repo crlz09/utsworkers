@@ -665,3 +665,42 @@
   font-size: 12px;
   width: 100%;
 }
+
+/* A single set of payroll inputs, presented as expandable cards on tablets. */
+.concept-tablet-only { display: none; }
+@media (max-width: 1366px) {
+  .concept-page .concept-payroll-table { overflow: visible; max-height: none; border: 0; }
+  .concept-payroll-table table, .concept-payroll-table tbody { display: block; width: 100%; white-space: normal; }
+  .concept-payroll-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .concept-payroll-table tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; border: 1px solid #dce7ec; border-radius: 12px; padding: 16px; margin-bottom: 12px; }
+  .concept-payroll-table td { display: none; min-width: 0; padding: 0; border: 0; }
+  .concept-payroll-table tr.is-expanded td { display: grid; align-content: start; gap: 7px; }
+  .concept-payroll-table td[data-label]::before { content: attr(data-label); font-size: 12px; font-weight: 650; color: #627986; }
+  .concept-payroll-table td:first-child { display: block; grid-column: 1 / -1; position: static; min-width: 0; max-width: none; background: transparent; }
+  .concept-payroll-card-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+  .concept-payroll-card-heading > div { min-width: 0; }
+  .concept-payroll-card-heading .concept-worker { font-size: 16px; min-height: 44px; white-space: normal; overflow-wrap: anywhere; }
+  .concept-payroll-card-heading > strong { display: block; font-size: 20px; font-variant-numeric: tabular-nums; white-space: nowrap; padding-top: 10px; }
+  .concept-payroll-table td small { max-width: none; white-space: normal; overflow-wrap: anywhere; }
+  .concept-payroll-card-summary { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 10px; font-size: 13px; line-height: 1.8; color: #526f7c; }
+  .concept-payroll-card-summary button { flex-shrink: 0; }
+  .concept-payroll-card-status { display: inline-block; margin-top: 10px; padding: 5px 9px; border-radius: 6px; font-size: 12px; }
+  .concept-page .concept-payroll-table input, .concept-page .concept-payroll-table select { width: 100%; max-width: 100%; font-size: 16px; }
+  .concept-editor { width: min(680px, 100vw); padding-bottom: max(25px, env(safe-area-inset-bottom)); }
+  .concept-editor input:not([type="checkbox"]), .concept-editor select, .concept-editor textarea { font-size: 16px; min-width: 0; width: 100%; }
+  .concept-editor header { position: sticky; top: -25px; z-index: 3; background: #fff; padding: 10px 0; }
+  .concept-editor h2 { overflow-wrap: anywhere; }
+  .concept-editor .concept-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .concept-workspace-tabs { margin-top: 16px; }
+  .concept-steps { margin: 14px 0; }
+  .concept-steps button { padding: 12px; }
+  .concept-page .concept-filters > input { flex: 1; min-width: 200px; font-size: 16px; }
+  .concept-page .concept-check { min-height: 44px; }
+}
+@media (max-width: 600px) {
+  .concept-payroll-table tr { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 12px; gap: 12px; }
+  .concept-payroll-card-heading { flex-wrap: wrap; gap: 4px; }
+  .concept-payroll-card-heading > strong { padding-top: 0; }
+  .concept-payroll-card-summary { flex-wrap: wrap; }
+  .concept-editor header { top: -18px; }
+}

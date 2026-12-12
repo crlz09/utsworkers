@@ -220,3 +220,25 @@ strings. Concept uses the separately pinned `concept-excel-reader` npm alias
 (9.3.18), which contains the upstream fix. Existing imports keep their original
 reader version. The UI regression fixture deliberately uses inline strings to
 exercise that case. See the [upstream issue](https://github.com/catamphetamine/read-excel-file/issues/124).
+
+## Tablet payroll review
+
+At viewport widths up to 1366px, stage 2 presents the existing payroll rows as
+expandable worker cards. Each summary shows hours (including DT when present),
+per diem, extras, total and validation status. Expand a card for the same weekly
+inputs used by the desktop table; tap the worker name for the full override
+editor. Search, pending filters, confirmation and approval keep their existing
+validation and locking rules. The input state is shared across layouts, so
+rotating or resizing does not discard edits or duplicate controls.
+
+The sidebar's New candidate action scrolls with workspace links, above the fixed
+footer. Finance uses its available content width to stack panels when the
+expanded sidebar narrows a tablet. Wide finance tables scroll inside their own
+positioned container, including their screen-reader labels.
+
+Verification: synthetic local browser review at 834x1194, 1194x834 and 768x1024;
+Finance page width equals viewport width with an expanded rail; menu scroll
+reveals Concept and New candidate separately; a weekly extras edit changes its
+card total and survives saving and reopening from History. Desktop at 1512px
+retains the table. Physical iPad Safari and its on-screen keyboard still require
+a device check. No production payrolls or paystubs are changed by this QA.

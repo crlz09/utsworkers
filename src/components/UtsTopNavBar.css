@@ -16,7 +16,7 @@
         .uts-ops-nav-btn svg { flex: 0 0 auto; }
         .uts-ops-nav-btn:hover { color: white; background: rgba(255,255,255,.07); }
         .uts-ops-nav-btn.active { color: white; background: #2f6fed; box-shadow: 0 6px 18px rgba(16,77,199,.28); }
-        .uts-ops-new { flex-shrink: 0; width: calc(100% - 24px); margin: 0 12px 14px; color: #182433; background: white; justify-content: center; }
+        .uts-ops-new { flex-shrink: 0; width: 100%; margin: 12px 0 0; color: #182433; background: white; justify-content: center; }
         .uts-ops-new:hover { color: #182433; background: #edf4ff; }
         .uts-ops-sidebar-foot { flex-shrink: 0; padding: 12px 12px calc(12px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid rgba(255,255,255,.08); display: grid; gap: 5px; }
         .uts-ops-collapse { position: absolute; right: -13px; top: 84px; width: 26px; height: 26px; border: 1px solid #d6dde6; border-radius: 50%; background: white; color: #334155; display: grid; place-items: center; cursor: pointer; box-shadow: 0 4px 10px rgba(15,23,42,.12); }
@@ -70,3 +70,10 @@
           .uts-global-search input { padding-left: 38px; padding-right: 36px; }
           .uts-global-search > svg { left: 12px; }
         }
+
+/* The workspace and its last action share one bounded scroll area. */
+.uts-ops-sidebar { height: 100dvh; }
+.uts-ops-nav { overscroll-behavior-y: contain; touch-action: pan-y; }
+@media (pointer: coarse) and (min-width: 821px) {
+  .uts-ops-collapse { width: 44px; height: 44px; right: -22px; }
+}

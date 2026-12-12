@@ -254,10 +254,10 @@ export default function UtsTopNavBar({ rightSlot = null }) {
               </button>
             );
           })}
+          <button className="uts-ops-nav-btn uts-ops-new" type="button" onClick={() => window.open("/register", "_blank", "noopener,noreferrer")} aria-label="New candidate" title="New candidate">
+            <UserPlus size={18} /><span>New candidate</span>
+          </button>
         </nav>
-        <button className="uts-ops-nav-btn uts-ops-new" type="button" onClick={() => window.open("/register", "_blank", "noopener,noreferrer")} aria-label="New candidate" title="New candidate">
-          <UserPlus size={18} /><span>New candidate</span>
-        </button>
         <div className="uts-ops-sidebar-foot">
           {canViewDocs ? <QuickNotesShortcut className="uts-ops-nav-btn" showLabel onClick={() => {
             setMobileOpen(false);
