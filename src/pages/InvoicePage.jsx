@@ -1,6 +1,7 @@
+import "./HoursBillingTablet.css";
 import { hiringTerms, invoiceHourlyRate } from "../lib/hiringModes";
 import { Link } from "react-router-dom";
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Download, FileText, Loader2, Plus, Printer, RefreshCw, Search, Trash2, X } from "lucide-react";
 import GoToTopButton from "../components/GoToTopButton";
 import { supabase } from "../lib/supabase";
@@ -1070,6 +1071,8 @@ function saveStoredInvoiceClients(clients) {
 }
 
 export default function InvoicePage() {
+  const previewRef = useRef(null);
+  const [historyOpen, setHistoryOpen] = useState(false);
   const today = new Date();
   const [jobs, setJobs] = useState([]);
   const [candidates, setCandidates] = useState([]);
@@ -1082,6 +1085,11 @@ export default function InvoicePage() {
   const [loadedInvoiceRows, setLoadedInvoiceRows] = useState(null);
   const [loadedInvoiceSnapshot, setLoadedInvoiceSnapshot] = useState(null);
   const [invoiceReadOnly, setInvoiceReadOnly] = useState(false);
+  useEffect(() => {
+    if (!currentInvoiceId || !invoiceReadOnly || !window.matchMedia('(max-width: 1366px)').matches) return;
+    previewRef.current?.focus({preventScroll:true});
+    if (previewRef.current) window.scrollTo({top:previewRef.current.getBoundingClientRect().top + window.scrollY - (window.matchMedia('(max-width:820px)').matches ? 76 : 16), behavior:'instant'});
+  }, [currentInvoiceId, invoiceReadOnly]);
   const [savingInvoice, setSavingInvoice] = useState(false);
   const [loading, setLoading] = useState(true);
   const [feedback, setFeedback] = useState({ error: "", success: "" });
@@ -2013,7 +2021,7 @@ export default function InvoicePage() {
         {feedback.error ? <div className="feedback error">{feedback.error}</div> : null}
         {feedback.success ? <div className="feedback success">{feedback.success}</div> : null}
 
-        <section className="invoice-card invoice-dashboard">
+        <section className={`invoice-card invoice-dashboard${historyOpen ? " history-expanded" : ""}`}>
           <div className="invoice-dashboard-head">
             <div>
               <h2 className="invoice-panel-title">Invoice Dashboard</h2>
@@ -2021,6 +2029,14 @@ export default function InvoicePage() {
             </div>
             <button className="invoice-btn" type="button" onClick={refreshData} disabled={loading}>Refresh Dashboard</button>
           </div>
+          {!!invoices.length && <div className="invoice-tablet-history">
+            <label>Saved invoice<select aria-label="Choose saved invoice" value={currentInvoiceId || ""} onChange={(event) => {
+              const saved = invoices.find((item) => item.id === event.target.value);
+              if (!saved) return;
+              loadInvoiceIntoView(saved, true);
+            }}><option value="" disabled>Choose a saved invoice…</option>{invoices.map((item) => <option key={item.id} value={item.id}>{item.invoice_number} · {item.client_name} · {formatCurrency(item.total)} · {item.status}</option>)}</select></label>
+            <button className="invoice-btn" type="button" aria-expanded={historyOpen} onClick={() => setHistoryOpen((open) => !open)}>{historyOpen ? "Hide invoice cards" : "Show invoice cards and actions"}</button>
+          </div>}
           {invoices.length ? (
             <div className="invoice-dashboard-grid">
               {invoices.map((invoice) => {
@@ -2205,7 +2221,8 @@ export default function InvoicePage() {
             ) : null}
           </aside>
 
-          <section className="invoice-card invoice-preview">
+          <section className="invoice-card invoice-preview" ref={previewRef} tabIndex={-1} aria-label="Invoice preview">
+            <div className="invoice-tablet-review"><div><strong>{invoiceNumber || "Invoice preview"}</strong><span>Total {formatCurrency(summary.total)} · {invoiceReadOnly ? "Saved · read only" : "Draft"}</span></div><div className="invoice-actions"><button className="invoice-btn" type="button" onClick={exportCsv} disabled={!activeRowsWithTotals.length || loading}><Download size={16}/>Export CSV</button><button className="invoice-btn" type="button" onClick={printInvoice} disabled={!activeRowsWithTotals.length || loading || savingInvoice}><Printer size={16}/>Print / PDF</button></div></div>
             {loading ? (
               <div className="empty-state"><Loader2 className="spin" size={18} style={{ marginRight: 8, verticalAlign: "middle" }} />Loading invoice data...</div>
             ) : (
@@ -2280,9 +2297,9 @@ export default function InvoicePage() {
                                   <td colSpan={7}>{sectionLabel}<span className="section-row-meta">Subtotal {formatCurrency(sectionAmount)}</span></td>
                                 </tr>
                               ) : null}
-                            <tr>
-                              <td style={{ textAlign: "right" }}>{index + 1}</td>
-                              <td>
+                            <tr className="invoice-line-row">
+                              <td data-label="Item" style={{ textAlign: "right" }}>{index + 1}</td>
+                              <td data-label="Product / service">
                                 {invoiceReadOnly ? <span className="screen-service-value">{row.serviceName}</span> : (
                                   <select
                                     className="service-select"
@@ -2298,7 +2315,7 @@ export default function InvoicePage() {
                                 )}
                                 <span className="print-service-name">{row.serviceName}</span>
                               </td>
-                              <td>
+                              <td data-label="Name">
                                 {row.lineType === "manual" && !invoiceReadOnly ? (
                                   <input
                                     className="line-input"
@@ -2315,7 +2332,7 @@ export default function InvoicePage() {
                                 )}
                                 {row.lineType === "manual" && !invoiceReadOnly ? <span className="print-manual-value line-primary">{row.candidateName || "Additional item"}</span> : null}
                               </td>
-                              <td>
+                              <td data-label="Details">
                                 {row.lineType === "manual" && !invoiceReadOnly ? (
                                   <div className="manual-details-field">
                                     <input
@@ -2350,7 +2367,7 @@ export default function InvoicePage() {
                                   <button className="row-action-btn" type="button" onClick={() => markPlacementFeePaid(row)}>Mark Placement Paid</button>
                                 ) : null}
                               </td>
-                              <td style={{ textAlign: "right" }}>
+                              <td data-label="Qty" style={{ textAlign: "right" }}>
                                 {row.lineType === "manual" && !invoiceReadOnly ? (
                                   <input
                                     className="line-input qty-input"
@@ -2364,7 +2381,7 @@ export default function InvoicePage() {
                                 ) : formatHours(row.qty ?? row.hours)}
                                 {row.lineType === "manual" && !invoiceReadOnly ? <span className="print-manual-value">{formatHours(row.qty)}</span> : null}
                               </td>
-                              <td style={{ textAlign: "right" }}>
+                              <td data-label="Rate" style={{ textAlign: "right" }}>
                                 {invoiceReadOnly || row.ctsSource ? <span className="screen-rate-value">{formatCurrency(row.rate)}</span> : (
                                   <input
                                     className="rate-input"
@@ -2378,7 +2395,7 @@ export default function InvoicePage() {
                                 )}
                                 <span className="print-rate-value">{formatCurrency(row.rate)}</span>
                               </td>
-                              <td style={{ textAlign: "right", fontWeight: 750 }}>{formatCurrency(row.amount)}</td>
+                              <td data-label="Amount" style={{ textAlign: "right", fontWeight: 750 }}>{formatCurrency(row.amount)}</td>
                             </tr>
                             </React.Fragment>
                           );})}

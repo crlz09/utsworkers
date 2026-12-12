@@ -25,3 +25,28 @@ sizes. At 1512px the desktop sidebar, tables and directory column headings
 return. Existing search, compensation and hiring-mode tests also pass.
 No production records need to be edited for this verification. Physical iPad
 Safari and its native selection/keyboard handling remain a device check.
+
+## Hours and Billing
+
+Hours uses its existing worker cards through 1366px, including iPad landscape.
+Daily entries show their date and use 48px controls. CTS-source rows show REG,
+OT and DT totals rather than disabled daily boxes; their existing review and
+lock rules are unchanged. Import matching tables use labeled cards on tablets.
+
+Billing offers a compact saved-invoice selector plus an expandable, bounded
+history grid for the existing invoice actions. Saved invoices remain read only.
+Its line items use cards, preserving section subtotals, signed credits, totals
+and input handlers. A tablet review bar keeps the invoice number, total, CSV and
+print/PDF actions available while reviewing. Desktop and print tables remain.
+
+The UTS Week Ending screens also use a compact weekly-history selector and cards
+for editable rows and invoice preview lines. Finalized reports retain their
+locks. PDF generation and invoice calculations are unchanged.
+
+Synthetic QA: edit/save/reopen a daily hours entry, display a locked CTS row,
+load a saved invoice with a negative credit, export its CSV, and open a locked
+weekly report. Checked 834x1194, 1194x834 and 768x1024, including expanded main
+navigation; desktop tables return at 1512px. Existing hours import, weekly
+report, invoice and PDF tests pass. Native iPad Safari and the print dialog
+still require a physical device check. No real hours or invoices are edited,
+approved, finalized or marked paid for this verification.

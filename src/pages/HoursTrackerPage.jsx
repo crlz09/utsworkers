@@ -1,3 +1,4 @@
+import "./HoursBillingTablet.css";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
@@ -1011,22 +1012,22 @@ export default function HoursTrackerPage() {
           <div className="filters">
             <div className="field">
               <label className="label">Search</label>
-              <input className="input" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Worker, phone, email, or project" />
+              <input className="input" value={search} onChange={(event) => setSearch(event.target.value)} aria-label="Search hours workers" placeholder="Worker, phone, email, or project" />
             </div>
             <div className="field">
               <label className="label">Week</label>
-              <input className="input" type="date" value={weekStart} onChange={(event) => setWeekStart(toDateInputValue(startOfWeek(parseDate(event.target.value))))} />
+              <input className="input" type="date" aria-label="Timesheet week" value={weekStart} onChange={(event) => setWeekStart(toDateInputValue(startOfWeek(parseDate(event.target.value))))} />
             </div>
             <div className="field">
               <label className="label">Project</label>
-              <select className="select" value={jobFilter} onChange={(event) => setJobFilter(event.target.value)}>
+              <select className="select" aria-label="Filter hours by project" value={jobFilter} onChange={(event) => setJobFilter(event.target.value)}>
                 <option value="">All projects</option>
                 {jobs.map((job) => <option key={job.id} value={job.id}>{job.level_type || "Untitled project"}</option>)}
               </select>
             </div>
             <div className="field">
               <label className="label">Status</label>
-              <select className="select" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
+              <select className="select" aria-label="Filter hours by status" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
                 {STATUS_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
               </select>
             </div>
@@ -1066,11 +1067,11 @@ export default function HoursTrackerPage() {
                 <tbody>
                   {importPreview.map((row) => (
                     <tr key={row.source_row_key} className={!row.assignmentId ? "needs-matching" : undefined}>
-                      <td><strong>{row.source_employee_name}</strong><div className="worker-meta">Invoice {row.source_invoice_number || "—"}</div></td>
-                      <td>{row.week_ending_date}</td>
-                      <td>{row.source_memo || "—"}<div className="worker-meta">{row.source_customer || ""}</div></td>
-                      <td><div className="source-hours"><span>REG {formatHours(row.regular_hours)}</span><span>OT {formatHours(row.overtime_hours)}</span><span>DT {formatHours(row.double_time_hours)}</span><span>Total {formatHours(importedHoursTotal(row))}</span></div></td>
-                      <td>
+                      <td data-label="CTS employee"><strong>{row.source_employee_name}</strong><div className="worker-meta">Invoice {row.source_invoice_number || "—"}</div></td>
+                      <td data-label="Week ending">{row.week_ending_date}</td>
+                      <td data-label="CTS memo">{row.source_memo || "—"}<div className="worker-meta">{row.source_customer || ""}</div></td>
+                      <td data-label="Hours"><div className="source-hours"><span>REG {formatHours(row.regular_hours)}</span><span>OT {formatHours(row.overtime_hours)}</span><span>DT {formatHours(row.double_time_hours)}</span><span>Total {formatHours(importedHoursTotal(row))}</span></div></td>
+                      <td data-label="Candidate / project">
                         <select className="select" value={row.assignmentId} onChange={(event) => updateImportAssignment(row.source_row_key, event.target.value)}>
                           <option value="">Select candidate / project</option>
                           {assignmentOptions.map((option) => <option key={option.id} value={option.id}>{option.name} — {option.project} ({option.candidate_status})</option>)}
@@ -1180,10 +1181,11 @@ export default function HoursTrackerPage() {
                       </div>
                       <div className="total-cell">{formatHours(total)} hrs{ctsHours ? <div className="cts-hours-note">CTS · R {formatHours(ctsHours.regular)} · OT {formatHours(ctsHours.overtime)} · DT {formatHours(ctsHours.doubleTime)}</div> : null}{workerTotal > 0 ? <div className="worker-hint">Worker {formatHours(workerTotal)}</div> : null}</div>
                     </div>
-                    <div className="mobile-days">
+                    {ctsHours && <div className="hours-cts-review"><strong>Reporte CTS · totales de la semana</strong><div className="hours-cts-breakdown">{[["REG",ctsHours.regular],["OT",ctsHours.overtime],["DT",ctsHours.doubleTime]].map(([label,value])=><span key={label}>{label}<b>{formatHours(value)} h</b></span>)}</div><p>Las horas CTS no se distribuyen por día. Revisa sus totales antes de aprobar.</p></div>}
+                    <div className={`mobile-days${ctsHours ? " hours-days-cts" : ""}`}>
                       {days.map((day, index) => (
                         <label className="mobile-day" key={day}>
-                          <span className="mobile-day-label">{DAY_LABELS[index]}</span>
+                          <span className="mobile-day-label">{DAY_LABELS[index]}</span><span className="hours-day-date">{formatDate(day)}</span>
                           <input
                             className={`hours-input ${status === "missing" ? "missing" : ""}`}
                             inputMode="decimal"
