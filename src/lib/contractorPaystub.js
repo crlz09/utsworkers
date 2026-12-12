@@ -46,3 +46,16 @@ export async function downloadPaystub(stub) {
   const a = document.createElement('a'); a.href = url; a.download = paystubFilename(stub); a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
+
+// Downloads existing immutable finals; never creates statements or payments.
+export async function downloadPaystubZip(stubs, filename) {
+  if (!stubs.length) throw new Error('No final paystubs to download.');
+  const [{ default: JSZip }, { buildContractorPaystubPdf }] = await Promise.all([
+    import('jszip'), import('./contractorPaystubPdf.js'),
+  ]);
+  const zip = new JSZip();
+  for (const stub of stubs) zip.file(`${stub.id}-${paystubFilename(stub)}`, await buildContractorPaystubPdf(stub));
+  const url = URL.createObjectURL(await zip.generateAsync({ type: 'blob' }));
+  const link = document.createElement('a'); link.href = url; link.download = filename; link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
