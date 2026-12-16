@@ -153,3 +153,29 @@ test('explicit Double Time moves premium hours out of OT and bills 2x wages plus
     assert.ok(validateWeeklyReport(report).some(e=>e.includes('Double Time')));
   }
 });
+
+test('import derives the verified CTS fee instead of carrying a previous manual fee into subtotals', () => {
+  const rows=[['EMPLOYEE NAME','CONTRACTOR'],['UTS 12/13/2026',null,'HOURS','OT HOURS',null,'RATE'],
+    ['Worker A','Project',40,15.25,0,39.5,51.75,0,1580,789.1875,0,76.25],
+    ['Worker B','Project',40,12.75,0,39.5,51.75,0,1580,659.8125,0,63.75],
+    [null,null,null,null,null,null,null,null,'TOTAL DUE 12/13/2026',4749]];
+  const report=parseWeeklyReport(rows,'test.xlsx',4.5);
+  assert.equal(report.fee,5); assert.equal(report.sourceFee,5);
+  assert.deepEqual(report.warnings,[]);
+  assert.deepEqual(report.entries.map(entry=>weeklyReportTotals({...report,entries:[entry]}).total),[2445.44,2303.56]);
+  assert.equal(weeklyInvoiceLines(report)[1].rate,56.75);
+  assert.equal(weeklyReportTotals(report).difference,0);
+  report.fee=4.5; report.sourceTotal=null;
+  assert.ok(validateWeeklyReport(report).some(e=>e.includes('fee del Excel')));
+  report.notes='Cambio de fee autorizado para revisión';
+  assert.deepEqual(validateWeeklyReport(report),[]);
+});
+test('ambiguous or absent source fees are not silently inferred',()=>{
+  const rows=fixture(); rows[2][11]+=10;
+  const report=parseWeeklyReport(rows,'test.xlsx',4.5);
+  assert.equal(report.fee,4.5); assert.equal(report.sourceFee,undefined);
+  assert.ok(report.warnings.some(w=>w.includes('único fee')));
+  for(const row of rows.slice(2)) if(row[0]&&row[1]) row[3]=0;
+  const noPremium=parseWeeklyReport(rows,'test.xlsx',4.5);
+  assert.equal(noPremium.fee,4.5); assert.equal(noPremium.sourceFee,undefined);
+});

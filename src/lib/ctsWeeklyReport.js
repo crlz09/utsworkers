@@ -42,6 +42,7 @@ export function validateWeeklyReport(report) {
   const date = new Date(`${report.weekEnding}T12:00:00Z`);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(report.weekEnding) || !Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== report.weekEnding) errors.push('Indica una fecha válida de cierre semanal.');
   if (!validNumber(report.fee)) errors.push('El fee debe ser un número mayor o igual a cero.');
+  if (validNumber(report.sourceFee) && report.fee !== report.sourceFee && !text(report.notes)) errors.push(`El fee del Excel es $${report.sourceFee}/h. Restáuralo o explica el cambio en las notas.`);
   if (!report.entries.length) errors.push('Agrega al menos un empleado.');
   for (const [i, e] of report.entries.entries()) {
     if (!text(e.name) || !text(e.contractor)) errors.push(`Fila ${i + 1}: indica empleado y contratista/proyecto.`);
@@ -75,6 +76,24 @@ export function parseWeeklyReport(rows, filename = '', fee = 5) {
   report.weekEnding = parseDate(rows[header + 1]?.[0]) || parseDate(filename);
   const totalRow = rows.findIndex((r) => norm(r[8]).startsWith('TOTAL DUE'));
   if (totalRow < 0) throw new Error('No se encontró TOTAL DUE en el reporte.');
+  // Column L explicitly bills one flat fee per premium hour (OT or DT).
+  // Infer only a consistent fee supported by the source amounts; otherwise keep
+  // the entered fee and require review rather than guessing a blended value.
+  const sourceFees = [];
+  for (let i = header + 2; i < totalRow; i++) {
+    const row = rows[i];
+    if (!text(row[0]) || !text(row[1]) || row[3] == null || row[11] == null) continue;
+    const hours = numeric(row[3], `D${i + 1}`, true);
+    if (hours > 0) sourceFees.push({ hours, amount: numeric(row[11], `L${i + 1}`) });
+  }
+  if (sourceFees.length) {
+    const candidate = moneyValue(sourceFees[0].amount / sourceFees[0].hours);
+    if (sourceFees.every(({ hours, amount }) => Math.abs(amount - hours * candidate) < 0.0100001)) {
+      fee = candidate;
+      report.fee = candidate;
+      report.sourceFee = candidate;
+    } else report.warnings.push('Los importes de fee del Excel no corresponden a un único fee por hora. Revisa el fee y las filas indicadas antes de guardar.');
+  }
   const footerDate = parseDate(rows[totalRow][8]);
   if (footerDate && report.weekEnding && footerDate !== report.weekEnding) throw new Error('Las fechas de cierre del encabezado y del total no coinciden.');
   report.weekEnding ||= footerDate;
