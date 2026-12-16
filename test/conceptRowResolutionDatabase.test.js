@@ -1,0 +1,41 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {PGlite} from '@electric-sql/pglite';
+import {newLine,summary} from '../src/lib/conceptEngine.js';
+import {resolveConceptRow} from '../src/lib/conceptRowActions.js';
+test('Postgres permits excluded correction rows, enforces scoped overrides and validates reversible archives',async()=>{
+ const db=new PGlite();
+ try {
+  await db.exec(`create schema auth; create function auth.uid() returns uuid language sql as $$select '00000000-0000-4000-8000-000000000001'::uuid$$;
+   create schema concept_private; create function public.concept_can_access() returns boolean language sql as $$select true$$;
+   create function concept_private.without_gusto(p jsonb) returns jsonb language sql as $$select p$$;
+   create table public.workers(id uuid);insert into public.workers values('00000000-0000-4000-8000-000000000001');
+   create table public.concept_payrolls(id uuid,week_ending date,status text,payload jsonb,change_reason text,version integer,created_by uuid,created_at timestamptz,approved_at timestamptz,updated_by uuid,updated_at timestamptz);`);
+  await db.exec(readFileSync(new URL('../supabase/migrations/20261216172557_concept_row_resolution.sql',import.meta.url),'utf8'));
+  await db.exec('create trigger concept_guard before insert or update on public.concept_payrolls for each row execute function concept_private.guard_payroll()');
+  const base={...newLine({sourceName:'Example Worker',project:'Project',regular:28,overtime:0,doubleTime:0,billRate:44.5,otBillRate:79,dtBillRate:79,serviceFee:0,billPerDiem:0}),workerId:'00000000-0000-4000-8000-000000000001',employmentType:'1099',payRate:30,perDiemType:'none',otMultiplier:1.5,dtMultiplier:2,billingConfirmed:true,paymentConfirmed:true};
+  let doc={status:'Draft',rows:[base,{...base,id:crypto.randomUUID()}],adjustments:[]};
+  const validate=()=>db.query('select concept_private.validate_payroll($1::jsonb)',[JSON.stringify(doc)]);
+  await assert.rejects(validate(),/Duplicate worker/);
+  doc=resolveConceptRow(doc,doc.rows[1].id,'omit','Pago incluido en otra fila');doc.rows[1].paymentConfirmed=true;
+  await validate();
+  doc=resolveConceptRow(doc,doc.rows[1].id,'include','Pago separado');doc.rows[1].paymentConfirmed=true;
+  doc=resolveConceptRow(doc,doc.rows[0].id,'override','Dos conceptos distintos');doc.rows[0].paymentConfirmed=true;
+  await assert.rejects(validate(),/Duplicate worker/);
+  doc=resolveConceptRow(doc,doc.rows[1].id,'override','Dos conceptos distintos');doc.rows[1].paymentConfirmed=true;
+  await validate();
+  doc.sourceTotal=summary(doc.rows).totalBilling/100;
+  doc=resolveConceptRow(doc,doc.rows[1].id,'remove','Fila incorrecta del reporte');
+  await assert.rejects(validate(),/Reconcile CTS/);
+  doc.reconciliationReason='Eliminación revisada del registro';
+  await validate();
+  const insert=payload=>db.query("insert into public.concept_payrolls(id,week_ending,status,payload) values($1,'2026-12-13','Draft',$2)",[crypto.randomUUID(),JSON.stringify(payload)]);
+  await insert({rows:doc.rows,removedRows:doc.removedRows,adjustments:[],sourceTotal:doc.sourceTotal,reconciliationReason:doc.reconciliationReason});
+  const invalid=structuredClone(doc);invalid.removedRows[0].tax_id='DO-NOT-STORE';
+  await assert.rejects(insert({rows:invalid.rows,removedRows:invalid.removedRows,adjustments:[]}),/Unknown payroll row/);
+  invalid.removedRows[0]=invalid.rows[0];invalid.removedRows[0].removalReason='Duplicate ID';
+  await assert.rejects(insert({rows:invalid.rows,removedRows:invalid.removedRows,adjustments:[]}),/Duplicate row identity/);
+  await assert.rejects(insert({rows:doc.rows,removedRows:null,adjustments:[]}),/Invalid removed rows/);
+ } finally {await db.close();}
+});

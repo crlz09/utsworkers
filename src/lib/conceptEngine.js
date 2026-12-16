@@ -201,8 +201,11 @@ export function validateLine(row, rows = [], { requireGusto = true } = {}) {
   if (!row.paymentConfirmed)
     errors.push("Confirm payment rules and adjustments");
   if (
+    included &&
+    (row.duplicateOverrideReason?.trim().length || 0) < 5 &&
     rows.some(
       (r) =>
+        r.paymentIncluded !== false &&
         r.id !== row.id &&
         ((row.workerId && r.workerId === row.workerId) ||
           r.sourceName === row.sourceName) &&

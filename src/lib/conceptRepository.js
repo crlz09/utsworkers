@@ -57,6 +57,7 @@ export async function loadConceptPayroll(id) {
 export async function saveConceptPayroll(doc, version, reason = "") {
   const payload = {
     rows: doc.rows,
+    removedRows: doc.removedRows || [],
     adjustments: doc.adjustments,
     sourceTotal: doc.sourceTotal,
     reconciliationReason: doc.reconciliationReason || "",

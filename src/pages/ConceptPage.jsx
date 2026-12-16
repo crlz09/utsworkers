@@ -45,6 +45,7 @@ import {
   employeeTerms,
   paymentIssues,
 } from "../lib/conceptWorkflow";
+import { resolveConceptRow } from "../lib/conceptRowActions";
 import ConceptEmployees from "../components/ConceptEmployees";
 import ConceptCtsStage from "../components/ConceptCtsStage";
 import ConceptPayrollStage from "../components/ConceptPayrollStage";
@@ -65,6 +66,7 @@ const fingerprint = (doc) =>
     weekEnding: doc.weekEnding,
     status: doc.status,
     rows: doc.rows,
+    removedRows: doc.removedRows || [],
     adjustments: doc.adjustments,
     sourceTotal: doc.sourceTotal,
     reconciliationReason: doc.reconciliationReason,
@@ -555,6 +557,7 @@ export default function ConceptPage() {
             ...patch,
             gustoCode: "",
           };
+        if (["workerId", "project"].includes(key)) patch.duplicateOverrideReason = "";
         const next = { ...r, ...patch };
         if (
           [
@@ -1113,6 +1116,7 @@ export default function ConceptPage() {
                   issues={issues}
                   onChange={changeRow}
                   onEdit={setSelected}
+                  onResolve={(id, action, reason) => setDoc(d => resolveConceptRow(d, id, action, reason))}
                   onApply={applyRules}
                   onConfirmRows={(ids) =>
                     setDoc((d) => ({

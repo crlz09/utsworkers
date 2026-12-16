@@ -1,3 +1,4 @@
+import ConceptRowResolution from "./ConceptRowResolution";
 import { useState } from "react";
 import { CheckCircle2, Settings2, ChevronDown, ChevronUp } from "lucide-react";
 import { calculateLine, summary, validateLine } from "../lib/conceptEngine";
@@ -20,6 +21,7 @@ export default function ConceptPayrollStage({
   onTransition,
   onEmployees,
   onReopen,
+  onResolve,
 }) {
   const [query, setQuery] = useState(""),
     [exceptions, setExceptions] = useState(false),
@@ -164,6 +166,7 @@ export default function ConceptPayrollStage({
                       <span className={`concept-tablet-only concept-payroll-card-status ${errors.length ? "concept-status-error" : "concept-status-ok"}`}>
                         {errors.length ? `${errors.length} pendientes` : "Revisado"}
                       </span>
+                      <ConceptRowResolution row={r} busy={busy} locked={locked} onResolve={(...args)=>{onResolve(...args);setReviewed(false);}} />
                     </td>
                     <td data-label="Tipo">
                       {r.paymentIncluded === false ? "Solo factura" : r.employmentType || "Revisar"}
@@ -303,6 +306,7 @@ export default function ConceptPayrollStage({
             </tbody>
           </table>
         </div>
+        {!!doc.removedRows?.length && <details className="concept-removed-rows"><summary>Registros eliminados del borrador ({doc.removedRows.length}) · Restaurar</summary><p>Estos registros no se incluyen en los cálculos actuales. El reporte CTS original se conserva.</p>{doc.removedRows.map(row=><div key={row.id}><b>{row.sourceName} · {row.project}</b><p>{row.removalReason}</p><button disabled={busy||locked} onClick={()=>{onResolve(row.id,'restore');setReviewed(false);}}>Restaurar registro de {row.sourceName}</button></div>)}</details>}
         {!rows.length && (
           <p className="concept-empty">No hay empleados con ese filtro.</p>
         )}

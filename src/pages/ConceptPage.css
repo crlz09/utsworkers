@@ -742,3 +742,10 @@
 @media (max-width: 1366px) {
   .concept-paystub-document-actions > button { flex: 1 1 120px; width: auto; }
 }
+
+.concept-row-options { margin-top: .7rem; min-width: 150px; }
+.concept-row-options summary { cursor: pointer; font-weight: 600; }
+.concept-row-options .concept-actions { display: flex; flex-direction: column; align-items: stretch; margin-top: .5rem; }
+.concept-row-options small { display: block; white-space: normal; max-width: 24rem; }
+.concept-removed-rows { padding: 1rem; margin-block: 1rem; border: 1px solid #cbd5e1; border-radius: .8rem; }
+.concept-removed-rows > div { padding-block: .8rem; border-top: 1px solid #e2e8f0; }
