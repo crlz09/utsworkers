@@ -37,6 +37,7 @@ export function financePayload(kind,values){
     result.category=values.category;
   }else{
     if(!['invoice','referral'].includes(values.kind))throw new Error('Selecciona un tipo de ingreso.');
+    if(values.payroll_override_reason!=null){result.payroll_override_reason=String(values.payroll_override_reason).trim();if(result.payroll_override_reason.length>500)throw new Error('Resume el motivo del ajuste a 500 caracteres.');}
     result.kind=values.kind;result.payroll_cost=values.payroll_cost===''||values.payroll_cost==null?null:(cents(values.payroll_cost)/100).toFixed(2);
     for(const k of ['issued_at','paid_at']){if(values[k]&&!validFinanceDate(values[k]))throw new Error('Revisa las fechas de la factura.');result[k]=values[k]||null;}
     if(result.paid_at&&result.issued_at&&result.paid_at<result.issued_at)throw new Error('La fecha de cobro no puede ser anterior a la emisión.');

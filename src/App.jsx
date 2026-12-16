@@ -14,7 +14,7 @@ const WorkerProfilePage = lazy(() => import("./pages/WorkerProfilePage"));
 const JobsPageTest = lazy(() => import("./pages/JobsPageTest"));
 const CtsJobDetailPage = lazy(() => import("./pages/CtsJobDetailPage"));
 const ClientCtsJobDetailPage = lazy(() => import("./pages/ClientCtsJobDetailPage"));
-const HoursTrackerPage = lazy(() => import("./pages/HoursTrackerPage"));
+const CtsMonthlyHoursPage = lazy(() => import("./pages/CtsMonthlyHoursPage"));
 const CtsWeeklyPage = lazy(() => import("./pages/CtsWeeklyPage"));
 const PayrollPage = lazy(() => import("./pages/PayrollPage"));
 const ConceptPage = lazy(() => import("./pages/ConceptPage"));
@@ -102,7 +102,8 @@ export default function App() {
             <Route path="/admin/activity" element={<ActivityLogPage />} />
             <Route path="/cts-jobs" element={<JobsPageTest />} />
             <Route path="/cts-jobs/:jobId" element={<CtsJobDetailPage />} />
-            <Route path="/hours" element={<HoursTrackerPage mode="admin" />} />
+            <Route path="/hours" element={<Navigate to="/hours/cts-weekly" replace />} />
+            <Route path="/hours/cts-monthly" element={<CtsMonthlyHoursPage />} />
             <Route path="/payroll" element={<PayrollPage />} />
             <Route path="/concept" element={<ConceptPage />} />
             <Route path="/invoice" element={<InvoicePage />} />
