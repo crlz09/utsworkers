@@ -171,3 +171,12 @@ export async function readImportFile(file) {
   const { default: read } = await import("concept-excel-reader/universal");
   return read(await file.arrayBuffer());
 }
+
+export const CONCEPT_MATCH_STATUSES = ["placed", "sourced", "on_hold"];
+// A worker may have multiple project assignments; any eligible assignment qualifies.
+export function conceptMatchingWorkers(workers, assignments) {
+  const ids = new Set(assignments
+    .filter((a) => CONCEPT_MATCH_STATUSES.includes(String(a.candidate_status || "").trim().toLowerCase()))
+    .map((a) => a.worker_id));
+  return workers.filter((worker) => ids.has(worker.id));
+}

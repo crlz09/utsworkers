@@ -129,7 +129,10 @@ export default function ConceptCtsStage({
                         }}
                       >
                         <option value="">Confirmar empleado…</option>
-                        {directory.workers.map((w) => (
+                        {r.workerId && !directory.matchingWorkers?.some((w) => w.id === r.workerId) && (
+                          <option value={r.workerId} disabled hidden>{directory.workers.find((w) => w.id === r.workerId)?.name || r.sourceName} · coincidencia guardada</option>
+                        )}
+                        {(directory.matchingWorkers || []).map((w) => (
                           <option key={w.id} value={w.id}>
                             {w.name}
                           </option>

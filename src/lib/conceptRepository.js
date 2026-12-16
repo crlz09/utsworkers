@@ -1,5 +1,5 @@
 import { supabase } from "./supabase";
-import { nameKey } from "./conceptImport.js";
+import { nameKey, conceptMatchingWorkers, CONCEPT_MATCH_STATUSES } from "./conceptImport.js";
 
 const unwrap = (result) => {
   if (result.error) throw result.error;
@@ -18,6 +18,9 @@ export async function loadConceptDirectory() {
       )
       .eq("hiring_mode", "owned")
       .eq("candidate_status", "placed"),
+    supabase.from("cts_job_candidates")
+      .select("worker_id,candidate_status")
+      .in("candidate_status", CONCEPT_MATCH_STATUSES),
     supabase.from("concept_aliases").select("source_key,worker_id"),
     supabase.from("concept_defaults").select("scope,scope_key,terms,version"),
     supabase
@@ -26,9 +29,9 @@ export async function loadConceptDirectory() {
       .neq("status", "Cancelled")
       .order("week_ending", { ascending: false }),
   ]);
-  const [workers, assignments, aliases, defaults, history] =
+  const [workers, assignments, matchingAssignments, aliases, defaults, history] =
     results.map(unwrap);
-  return { workers, assignments, aliases, defaults, history };
+  return { workers, matchingWorkers: conceptMatchingWorkers(workers, matchingAssignments), assignments, aliases, defaults, history };
 }
 export function fromRecord(record) {
   return {

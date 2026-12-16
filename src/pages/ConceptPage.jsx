@@ -83,6 +83,7 @@ const termKeys = [
 ];
 const emptyDirectory = {
   workers: [],
+  matchingWorkers: [],
   assignments: [],
   aliases: [],
   defaults: [],
@@ -126,6 +127,7 @@ const assignmentTerms = employeeTerms;
 function EditPanel({
   row,
   workers,
+  matchingWorkers,
   template,
   disabled,
   onChange,
@@ -138,7 +140,7 @@ function EditPanel({
     ref.current.showModal();
   }, []);
   const amount = calculateLine(row),
-    suggestions = matchWorker(row.sourceName, workers).suggestions;
+    suggestions = matchWorker(row.sourceName, matchingWorkers).suggestions;
   const fields = [
     "regular",
     "overtime",
@@ -210,7 +212,8 @@ function EditPanel({
             onChange={(e) => onChange("workerId", e.target.value)}
           >
             <option value="">Select worker</option>
-            {workers.map((w) => (
+            {row.workerId && !matchingWorkers.some((w) => w.id === row.workerId) && <option value={row.workerId} disabled hidden>{workers.find((w) => w.id === row.workerId)?.name || row.sourceName} · saved match</option>}
+            {matchingWorkers.map((w) => (
               <option key={w.id} value={w.id}>
                 {w.name}
                 {suggestions.some((s) => s.id === w.id) ? " · suggested" : ""}
@@ -696,7 +699,7 @@ export default function ConceptPage() {
     const rows = report.entries.map((source) => {
       const match = matchWorker(
           source.sourceName,
-          directory.workers,
+          directory.matchingWorkers,
           directory.aliases,
         ),
         terms = assignmentTerms(match.worker?.id, directory, source.project);
@@ -1294,6 +1297,7 @@ export default function ConceptPage() {
           key={activeRow.id}
           row={activeRow}
           workers={directory.workers}
+          matchingWorkers={directory.matchingWorkers}
           template={template}
           disabled={locked || busy}
           onClose={() => setSelected(null)}

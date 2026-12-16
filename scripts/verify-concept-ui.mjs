@@ -81,10 +81,13 @@ await ctx.route("https://concept-preview.invalid/**", async (route) => {
   if (table === "client_users") return send(null);
   if (table === "workers") return send([worker]);
   if (table === "cts_job_candidates") {
-    assert.ok(req.url().includes("cts_job_id"));
+    if (url.searchParams.get("select") === "worker_id,candidate_status") {
+      assert.equal(url.searchParams.get("candidate_status"), "in.(placed,sourced,on_hold)");
+    } else assert.ok(req.url().includes("cts_job_id"));
     return send([
       {
         worker_id: worker.id,
+        candidate_status: "placed",
         cts_job_id: uuid(5),
         payment_type: "1099",
         rate_snapshot: 37.25,
