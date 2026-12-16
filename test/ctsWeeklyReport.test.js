@@ -19,7 +19,7 @@ test('UTS WEEK ENDING reconciles corrected CTS invoice without adding the fee tw
   assert.equal(r.weekEnding, '2026-10-18');
   assert.equal(r.warnings.length, 0);
   const t = weeklyReportTotals(r);
-  assert.deepEqual(t, {total:17408.25,subtotal:17408.25,deductions:0,regular:280,overtime:147.75,hours:427.75,fee:2138.75,difference:0});
+  assert.deepEqual(t, {total:17408.25,subtotal:17408.25,deductions:0,regular:280,overtime:147.75,doubleTime:0,hours:427.75,fee:2138.75,difference:0});
   const lines = weeklyInvoiceLines(r);
   assert.equal(lines[0].rate,35);
   assert.equal(lines[1].rate,50);
@@ -128,4 +128,28 @@ test('deductions require a description and positive input; the net invoice remai
   assert.ok(validateWeeklyReport(r).some((e) => e.includes('total neto')));
   r.deductions = [{ description: 'Training', amount: 100 }, { description: 'Other credit', amount: 50.25 }];
   assert.equal(weeklyReportTotals(r).total, 17258);
+});
+
+test('explicit Double Time moves premium hours out of OT and bills 2x wages plus one fee', () => {
+  for (const memo of ['DOUBLETIME', 'Double Time', 'DT', 'D/T']) {
+    const rows = [['EMPLOYEE NAME','CONTRACTOR'],['UTS 12/13/2026',null,'HOURS','OT HOURS',null,'RATE'],
+      ['Worker DT','Project',28,0,0,44.5,59.25,0,1246,0,0,0],
+      ['Worker DT','Project',0,8,0,44.5,79,0,0,632,0,40,memo],
+      [null,null,null,null,null,null,null,null,'TOTAL DUE 12/13/2026',1918]];
+    const report = parseWeeklyReport(rows);
+    assert.deepEqual(report.warnings, []);
+    assert.deepEqual(validateWeeklyReport(report), []);
+    assert.equal(report.entries[1].overtime, 0);
+    assert.equal(report.entries[1].doubleTime, 8);
+    assert.equal(weeklyReportTotals(report).hours, 36);
+    assert.equal(weeklyReportTotals(report).fee, 180);
+    assert.equal(weeklyReportTotals(report).difference, 0);
+    assert.deepEqual(weeklyInvoiceLines(report).map(l=>[l.product_service_name,l.qty,l.rate,l.amount]), [['Regular hours',28,44.5,1246],['Double time hours',8,84,672]]);
+    rows[3][12] = '';
+    assert.ok(parseWeeklyReport(rows).warnings.some(w=>w.includes('OT RATE')));
+    rows[3][12] = memo; rows[3][11] = 80;
+    assert.ok(parseWeeklyReport(rows).warnings.some(w=>w.includes('no coincide')));
+    report.entries[1].doubleTime = -1;
+    assert.ok(validateWeeklyReport(report).some(e=>e.includes('Double Time')));
+  }
 });

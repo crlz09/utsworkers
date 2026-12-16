@@ -111,3 +111,14 @@ test('explicit UTS hours preserve prior-week CTS billing and approved extras',()
  lines[0].regularOverride=-1;assert.equal(calculateWeeklyModel(r,lines,[assignment]).complete,false);
  lines[0].regularOverride=169;assert.equal(calculateWeeklyModel(r,lines,[assignment]).complete,false);
 });
+
+test('DT contributes once to income, 2x wages, hourly per diem and fees, and cannot be lost in paystub handoff',()=>{
+  const r=report(); Object.assign(r.entries[0],{regular:28,overtime:0,doubleTime:8,rate:44.5});
+  const model=calculateWeeklyModel(r,inputs(r),[assignment]),row=model.rows[0];
+  assert.equal(row.doubleTime,8); assert.equal(row.overtime,0);
+  assert.equal(row.income,1918); assert.equal(row.wages,1408);
+  assert.equal(row.perDiem,360); assert.equal(row.fee,180);
+  assert.equal(row.margin,150); assert.equal(model.summary.margin,150);
+  assert.throws(()=>weeklyPaystubValues(row,'2026-12-07'),/Double Time/);
+  assert.ok(weeklyModelCsv(r,model,{id:'report',revision:1}).split('\r\n')[0].endsWith('"DT"'));
+});

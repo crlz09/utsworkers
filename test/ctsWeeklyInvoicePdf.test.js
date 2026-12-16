@@ -45,3 +45,13 @@ test('A4 remains available as an explicit override and long descriptions paginat
   assert.ok(pdf.getPageCount() > 1);
   pdf.getPages().forEach((p) => assert.deepEqual(p.getSize(), { width: 595.28, height: 841.89 }));
 });
+
+test('Double Time is a separate PDF line with the flat fee applied once', async () => {
+  const report = fixture();
+  Object.assign(report.entries[0], { regular:28, overtime:0, doubleTime:8, rate:44.5 });
+  report.deductions=[];
+  const bytes=await buildCtsWeeklyInvoicePdf({invoice:createWeeklyInvoice('2026-10-18','2026-10-21'),report});
+  const pdf=await PDFDocument.load(bytes);
+  const commands=content(pdf,pdf.getPage(0)).toUpperCase();
+  for(const text of ['Double time hours','$84.00','$672.00','$1,918.00']) assert.ok(commands.includes(hex(text)),text);
+});
