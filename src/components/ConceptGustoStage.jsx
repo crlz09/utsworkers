@@ -51,7 +51,7 @@ export default function ConceptGustoStage({
     <section className="concept-card">
       <div className="concept-section-title">
         <div>
-          <p className="concept-kicker">ETAPA 3</p>
+          <p className="concept-kicker">ETAPA 4</p>
           <h2>CSV para Gusto</h2>
           <p className="concept-muted">
             Exporta la nómina 1099 aprobada y confirma a quién corresponde cada

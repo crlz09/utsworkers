@@ -22,7 +22,6 @@ import {
   readImportFile,
 } from "../lib/conceptImport";
 import {
-  conceptInvoiceCsv,
   downloadFile,
   gustoCsv,
 } from "../lib/conceptExport";
@@ -46,6 +45,8 @@ import {
   paymentIssues,
 } from "../lib/conceptWorkflow";
 import { resolveConceptRow } from "../lib/conceptRowActions";
+import { conceptInvoiceSource, conceptOpeningStep } from "../lib/conceptInvoice";
+import CtsWeeklyPage from "./CtsWeeklyPage";
 import ConceptEmployees from "../components/ConceptEmployees";
 import ConceptCtsStage from "../components/ConceptCtsStage";
 import ConceptPayrollStage from "../components/ConceptPayrollStage";
@@ -66,6 +67,7 @@ const fingerprint = (doc) =>
     weekEnding: doc.weekEnding,
     status: doc.status,
     rows: doc.rows,
+    ...(doc.ctsInvoiceSource ? { ctsInvoiceSource: doc.ctsInvoiceSource } : {}),
     removedRows: doc.removedRows || [],
     adjustments: doc.adjustments,
     sourceTotal: doc.sourceTotal,
@@ -604,15 +606,7 @@ export default function ConceptPage() {
     setDoc(next);
     setWeek(next.weekEnding);
     setView("payroll");
-    setStep(
-      ["Exported", "Paid"].includes(next.status)
-        ? 4
-        : next.status === "Approved"
-          ? 3
-          : next.rows.length
-            ? 2
-            : 1,
-    );
+    setStep(conceptOpeningStep(next));
     setSelected(null);
     setSaveState("Saved");
     setAudit(await payrollAudit(id));
@@ -697,6 +691,7 @@ export default function ConceptPage() {
         "Select a report containing exactly one CTS hours sheet.",
       );
     const report = parseCtsRows(candidates[0].data);
+    const invoiceSource = conceptInvoiceSource(candidates[0].data, file.name, doc.weekEnding);
     if (report.weekEnding !== doc.weekEnding)
       throw new Error("CTS Week Ending does not match the selected payroll.");
     const rows = report.entries.map((source) => {
@@ -726,6 +721,7 @@ export default function ConceptPage() {
       rows,
       adjustments: report.adjustments,
       sourceTotal: report.sourceTotal,
+      ctsInvoiceSource: invoiceSource,
     }));
     setSaveState("Unsaved changes");
     setNotice(
@@ -774,7 +770,7 @@ export default function ConceptPage() {
     await persist(doc);
     const next = await persist({ ...doc, status }, reason);
     setDoc(next);
-    if (status === "Approved") setStep(3);
+    if (status === "Approved") setStep(4);
     setSaveState("Saved");
     setAudit(await payrollAudit(doc.id));
   }
@@ -793,17 +789,6 @@ export default function ConceptPage() {
       "CSV de Gusto generado. Continúa a la etapa 4 para preparar los paystubs.",
     );
     downloadFile(result.csv, `concept-gusto-${doc.weekEnding}.csv`);
-    setAudit(await payrollAudit(doc.id));
-  }
-  async function invoice() {
-    const csv = conceptInvoiceCsv(doc);
-    const record = await persist(
-      doc,
-      "CTS invoice CSV generated. Download requested.",
-    );
-    setDoc(record);
-    setSaveState("Saved");
-    downloadFile(csv, `concept-cts-invoice-${doc.weekEnding}.csv`);
     setAudit(await payrollAudit(doc.id));
   }
   async function permanentDefault(scope) {
@@ -1026,16 +1011,17 @@ export default function ConceptPage() {
           <nav className="concept-steps" aria-label="Proceso de nómina semanal">
             {[
               [1, "Cargar CTS", "Horas y empleados"],
-              [2, "Nómina UTS", "Tarifas y per diem"],
-              [3, "CSV de Gusto", "Revisar y exportar"],
-              [4, "Paystubs", "Generar y descargar"],
+              [2, "Generar factura", "Factura semanal CTS"],
+              [3, "Nómina UTS", "Tarifas y per diem"],
+              [4, "CSV de Gusto", "Revisar y exportar"],
+              [5, "Paystubs", "Generar y descargar"],
             ].map(([n, title, hint]) => {
               const disabled =
                 busy ||
                 (n > 1 && !doc?.rows.length) ||
-                (n === 3 &&
+                (n === 4 &&
                   !["Approved", "Exported", "Paid"].includes(doc?.status)) ||
-                (n === 4 && !["Exported", "Paid"].includes(doc?.status));
+                (n === 5 && !["Exported", "Paid"].includes(doc?.status));
               return (
                 <button
                   key={n}
@@ -1107,7 +1093,8 @@ export default function ConceptPage() {
                   onConfirm={(readOnly) => run(() => confirmCts(readOnly))}
                 />
               )}
-              {step === 2 && (
+              {step === 2 && <CtsWeeklyPage key={doc.id} embedded weekEnding={doc.weekEnding} sourceReport={doc.ctsInvoiceSource} onContinue={() => setStep(3)} />}
+              {step === 3 && (
                 <ConceptPayrollStage
                   key={doc.id}
                   doc={doc}
@@ -1133,7 +1120,7 @@ export default function ConceptPage() {
                   onReopen={reopen}
                 />
               )}
-              {step === 3 && (
+              {step === 4 && (
                 <>
                   <ConceptGustoStage
                     doc={doc}
@@ -1157,44 +1144,23 @@ export default function ConceptPage() {
                         );
                       })
                     }
-                    onBack={() => setStep(2)}
+                    onBack={() => setStep(3)}
                   />
                   {["Exported", "Paid"].includes(doc.status) && (
                     <div className="concept-actions concept-stage-actions">
                       <button
                         className="concept-primary"
                         disabled={busy}
-                        onClick={() => setStep(4)}
+                        onClick={() => setStep(5)}
                       >
                         Continuar a paystubs
                       </button>
                     </div>
                   )}
-                  <section className="concept-card">
-                    <details>
-                      <summary>Exportación de facturación CTS</summary>
-                      <p className="concept-muted">
-                        Opcional: archivo de facturación separado del CSV de
-                        pagos de Gusto.
-                      </p>
-                      <button
-                        disabled={
-                          busy ||
-                          !["Approved", "Exported", "Paid"].includes(
-                            doc.status,
-                          ) ||
-                          validatePayroll(doc).length > 0
-                        }
-                        onClick={() => run(invoice)}
-                      >
-                        <Download size={16} />
-                        Generar factura CTS
-                      </button>
-                    </details>
-                  </section>
+
                 </>
               )}
-              {step === 4 && (
+              {step === 5 && (
                 <ConceptPaystubStage
                   key={`${doc.id}:${doc.version}`}
                   doc={doc}
@@ -1203,7 +1169,7 @@ export default function ConceptPage() {
                   onGenerated={async () => setAudit(await payrollAudit(doc.id))}
                 />
               )}
-              {step === 4 && doc.status === "Exported" && (
+              {step === 5 && doc.status === "Exported" && (
                 <section className="concept-card">
                   <details>
                     <summary>Estado del pago fuera de Concept</summary>

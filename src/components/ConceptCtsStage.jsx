@@ -213,7 +213,7 @@ export default function ConceptCtsStage({
             >
               <CheckCircle2 size={17} />
               {locked
-                ? "Continuar al cálculo UTS"
+                ? "Continuar a factura CTS"
                 : "Confirmar reporte y continuar"}
             </button>
           </div>

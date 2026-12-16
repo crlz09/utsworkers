@@ -170,7 +170,7 @@ export default function ConceptPaystubStage({
     <section className="concept-card">
       <div className="concept-section-title">
         <div>
-          <p className="concept-kicker">ETAPA 4</p>
+          <p className="concept-kicker">ETAPA 5</p>
           <h2>Paystubs 1099</h2>
           <p className="concept-muted">
             Del {conceptPeriodStart(doc.weekEnding)} al {doc.weekEnding}. Se

@@ -43,7 +43,7 @@ export default function ConceptPayrollStage({
       <section className="concept-card">
         <div className="concept-section-title">
           <div>
-            <p className="concept-kicker">ETAPA 2</p>
+            <p className="concept-kicker">ETAPA 3</p>
             <h2>Cálculo de nómina UTS</h2>
             <p className="concept-muted">
               Revisa tarifas, per diem, extras y el pago de cada empleado. Las

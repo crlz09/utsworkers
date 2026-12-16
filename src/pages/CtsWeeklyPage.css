@@ -9,3 +9,8 @@
 
 .ctsw-invoice-paper th{background:#E6F2FF!important}
 @media print{.ctsw-invoice-paper,.ctsw-invoice-paper *{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}.ctsw-invoice-paper th{background:#E6F2FF!important}}
+
+.cts-weekly-page.ctsw-embedded { padding: 0; max-width: 100%; min-width: 0; }
+.ctsw-embedded > .ctsw-tabs, .ctsw-embedded .ctsw-history { display: none; }
+.ctsw-embedded .ctsw-workspace { grid-template-columns: minmax(0, 1fr); }
+.ctsw-embedded .ctsw-header { padding: 1rem 0; }
