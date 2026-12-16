@@ -23,3 +23,13 @@ test('informational note payloads accept no amount, retain zero, and reject inva
  assert.equal(financeNotePayload({...values,amount:'0'}).amount,'0.00');
  assert.throws(()=>financeNotePayload({...values,amount:'-1'}));assert.throws(()=>financeNotePayload({...values,description:' '}));assert.throws(()=>financeNotePayload({...values,kind:'expense'}));assert.throws(()=>financeNotePayload({...values,reference_date:'2026-02-30'}));
 });
+
+test('unknown invoice payroll keeps receivables but leaves profit and balance pending until explicitly confirmed',()=>{
+ const entries=[{reference_date:'2026-12-13',amount:'1000.00',payroll_cost:null},{reference_date:'2026-12-06',amount:'500.00',payroll_cost:'400.00'}];
+ const all=financeSummary(entries,[]);assert.equal(all.revenue,150000);assert.equal(all.receivables,150000);assert.equal(all.pendingPayroll.length,1);assert.equal(all.payroll,null);assert.equal(all.gross,null);assert.equal(all.balance,null);
+ assert.equal(all.weeks[0].profit,10000);assert.equal(all.weeks[1].profit,null);
+ assert.equal(financeSummary(entries,[],'2026-12-06').balance,10000);
+ const values={reference_date:'2026-12-13',description:'Finalized invoice',kind:'invoice',amount:'1000',payroll_cost:''};
+ assert.equal(financePayload('income',values).payroll_cost,null);
+ assert.equal(financePayload('income',{...values,payroll_cost:'0'}).payroll_cost,'0.00');
+});
