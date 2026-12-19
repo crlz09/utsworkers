@@ -7,9 +7,18 @@ export async function loadFinance(){
   return data;
 }
 export async function saveFinance(kind,payload,existing){
-  if(kind!=='expense'||existing||payload.amount==null)throw new Error('Solo puedes agregar gastos con importe.');
+  if(kind!=='expense'||payload.amount==null)throw new Error('Solo puedes agregar gastos con importe.');
   const table='finance_expenses';
-  if(!existing){
+  if(existing){
+    if(existing.origin!=='Finance')throw new Error('Edita este gasto desde UTS EXPENSES.');
+    const {data,error}=await supabase.rpc('finance_edit_expense',{
+      p_id:existing.id,p_version:existing.version,p_date:payload.reference_date,
+      p_category:payload.category,p_amount:payload.amount,p_description:payload.description,p_notes:payload.notes
+    });
+    if(error)throw error;
+    return data;
+  }
+  {
     if(!payload.id)throw new Error('Falta el identificador del registro.');
     const found=await supabase.from(table).select('*').eq('id',payload.id).maybeSingle();
     if(found.error)throw found.error;

@@ -451,3 +451,7 @@ entrypoint = "./functions/notify-document-upload/index.ts"
 
 [functions.kei-movie]
 verify_jwt = false
+
+[functions.uts-finance-sync]
+# Private Apps Script token checked by uts_bridge.
+verify_jwt = false

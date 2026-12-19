@@ -38,3 +38,7 @@
   .fin-header .fin-actions,.fin-period,.fin-period select{max-width:100%}
   .fin-notes-heading{align-items:flex-start}
 }
+
+.fin-sync{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;white-space:nowrap}
+.fin-sync:before{content:'';width:8px;height:8px;border-radius:50%;background:currentColor}
+.fin-sync.synced{color:#087459}.fin-sync.pending{color:#956100}.fin-sync.error{color:#b32837}
