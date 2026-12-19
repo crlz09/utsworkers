@@ -52,7 +52,19 @@ function reconcile(){
     function read(sheet,n){
       return sheet.getRange(2,1,sheet.getLastRow()-1,n).getValues().map(row=>row.map(v=>v instanceof Date?Date.parse(Utilities.formatDate(v,tz,'yyyy-MM-dd'))/86400000+25569:v===''?null:v));
     }
-    const rows=read(exp,6),native=request_({op:'pull'});
+    const rows=read(exp,6);
+    // Clearing the five visible cells leaves a hidden UUID. Remove only that orphan.
+    for(let i=0;i<rows.length;i++){
+      const r=rows[i];
+      if(r[5] && r.slice(0,5).every(v=>v===null)){
+        const check=exp.getRange(i+2,1,1,6).getValues()[0];
+        if(check[5]!==r[5]||check.slice(0,5).some(v=>v!==''))throw Error('Concurrent change');
+        exp.getRange(i+2,6).clearContent();
+        r[5]=null;
+      }
+    }
+    SpreadsheetApp.flush();
+    const native=request_({op:'pull',present:rows.map(r=>r[5]).filter(Boolean)});
     const categories={other:'Otros',fees:'Comisiones',training:'Cursos',insurance:'Seguros',equipment:'Equipos'};
     for(const item of native){
       const matches=[];
