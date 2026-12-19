@@ -39,6 +39,11 @@
   .fin-notes-heading{align-items:flex-start}
 }
 
-.fin-sync{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;white-space:nowrap}
-.fin-sync:before{content:'';width:8px;height:8px;border-radius:50%;background:currentColor}
-.fin-sync.synced{color:#087459}.fin-sync.pending{color:#956100}.fin-sync.error{color:#b32837}
+.fin-table .fin-edit-amount{
+  display:inline-block;min-height:44px;min-width:44px;margin:-10px -6px;
+  padding:0 6px;border:0;border-radius:6px;background:transparent;
+  font:inherit;font-variant-numeric:tabular-nums;color:#155f92;
+  cursor:pointer;text-decoration:underline;text-underline-offset:4px;
+}
+.fin-table .fin-edit-amount:hover{background:#edf6fc}
+.fin-table .fin-edit-amount:focus-visible{outline:2px solid #155f92;outline-offset:2px}
