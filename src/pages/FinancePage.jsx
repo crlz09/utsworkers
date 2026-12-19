@@ -3,7 +3,7 @@ import {Area,AreaChart,CartesianGrid,ResponsiveContainer,Tooltip,XAxis,YAxis} fr
 import {ChartNoAxesCombined,CheckCircle2,Clock3,Download,Plus,Receipt,RefreshCw,ShieldCheck,Wallet,X} from 'lucide-react';
 import {useAccess} from '../lib/accessContext';
 import {FINANCE_CATEGORIES,cents,financeDate,financePayload,financeSummary,financeUsd,financeWeek} from '../lib/finance';
-import {loadFinance,saveFinance} from '../lib/financeRepository';
+import {deleteFinanceExpense,loadFinance,saveFinance} from '../lib/financeRepository';
 
 import './FinancePage.css';
 
@@ -86,6 +86,15 @@ export default function FinancePage(){
 function FinanceEditor({record,onClose,onSaved}){
  const root=useRef(null),working=useRef(false),[busy,setBusy]=useState(false),[error,setError]=useState('');
  const [id]=useState(()=>crypto.randomUUID());
+ const [confirming,setConfirming]=useState(false);
+ const canDelete=record?.origin==='Finance'&&!record.voided;
+ const remove=async()=>{
+  if(!confirming||!canDelete||working.current)return;
+  working.current=true;setBusy(true);setError('');
+  try{await deleteFinanceExpense(record);onSaved();}
+  catch(e){setError(e.message||'No se pudo eliminar el gasto.');}
+  finally{working.current=false;setBusy(false);}
+ };
 
  const [values,setValues]=useState(()=>({reference_date:record?.reference_date||day(),description:record?.description||'',amount:record?.amount??'',category:record?.category||'other',notes:record?.notes||''}));
  const set=(k,v)=>setValues(old=>({...old,[k]:v}));
@@ -107,12 +116,23 @@ function FinanceEditor({record,onClose,onSaved}){
   if(e.key==='Escape'){e.stopPropagation();close();}
   if(e.key==='Tab'){const items=[...root.current.querySelectorAll('button:not(:disabled),input:not(:disabled),select:not(:disabled),textarea:not(:disabled),a[href]')];if(e.shiftKey&&document.activeElement===items[0]){e.preventDefault();items.at(-1)?.focus();}else if(!e.shiftKey&&document.activeElement===items.at(-1)){e.preventDefault();items[0]?.focus();}}
  };
- return <div className="fin-overlay" onClick={e=>{if(e.target===e.currentTarget)close();}}><section ref={root} className="fin-dialog" role="dialog" aria-modal="true" aria-labelledby="finance-editor-title" onKeyDown={trap}><header><div className="fin-editor-icon"><Receipt size={22}/></div><div><p>{record?'UTS Finance':'Nuevo registro'}</p><h2 id="finance-editor-title">{record?'Editar gasto':'Gasto general'}</h2></div><button className="fin-icon-btn" type="button" aria-label="Cerrar" onClick={close} disabled={busy}><X size={21}/></button></header><form onSubmit={save}><fieldset disabled={busy}>
+ return <div className="fin-overlay" onClick={e=>{if(e.target===e.currentTarget)close();}}><section ref={root} className="fin-dialog" role="dialog" aria-modal="true" aria-labelledby="finance-editor-title" onKeyDown={trap}><header><div className="fin-editor-icon"><Receipt size={22}/></div><div><p>{record?'UTS Finance':'Nuevo registro'}</p><h2 id="finance-editor-title">{confirming?'¿Eliminar gasto?':record?'Editar gasto':'Gasto general'}</h2></div><button className="fin-icon-btn" type="button" aria-label="Cerrar" onClick={close} disabled={busy}><X size={21}/></button></header>
+ {confirming&&canDelete?<div className="fin-confirm-delete">
+  <p><strong>{record.description} · {usd(cents(record.amount))}</strong><br/>{financeDate(record.reference_date)}</p>
+  <p>Se eliminará de Finance y de UTS EXPENSES. El resumen se actualizará automáticamente.</p>
+  {error&&<p className="fin-editor-error" role="alert">{error}</p>}
+  <footer>
+   <button autoFocus type="button" className="fin-btn" disabled={busy} onClick={()=>{setConfirming(false);setError('');}}>Cancelar</button>
+   <button type="button" className="fin-btn fin-delete-confirm" disabled={busy} onClick={remove}>{busy?'Eliminando…':'Confirmar eliminación'}</button>
+  </footer>
+ </div>:<form onSubmit={save}><fieldset disabled={busy}>
   <label>Descripción<input required maxLength={300} value={values.description} onChange={e=>set('description',e.target.value)} placeholder="Ej. Seguro, herramientas, cursos"/></label>
   <div className="fin-form-grid"><label>Fecha de referencia<input required type="date" value={values.reference_date} onChange={e=>set('reference_date',e.target.value)}/></label><label>Importe (USD)<input aria-label="Importe del gasto" required type="number" min="0" max="999999999999.99" step="0.01" value={values.amount} onChange={e=>set('amount',e.target.value)} placeholder="0.00"/></label></div>
   <label>Categoría<select value={values.category} onChange={e=>set('category',e.target.value)}>{Object.entries(FINANCE_CATEGORIES).map(([v,label])=><option key={v} value={v}>{label}</option>)}</select></label>
 
   <label>Nota opcional<textarea maxLength={2000} rows={3} value={values.notes} onChange={e=>set('notes',e.target.value)} placeholder="Detalle o referencia del registro"/></label>
 
-  </fieldset>{error&&<p className="fin-editor-error" role="alert">{error}</p>}<footer><div><button type="button" className="fin-btn" disabled={busy} onClick={close}>Cancelar</button><button type="submit" className="fin-btn fin-primary" disabled={busy}>{busy?'Guardando…':'Guardar'}</button></div></footer></form></section></div>;
+  </fieldset>{error&&<p className="fin-editor-error" role="alert">{error}</p>}<footer className="fin-edit-footer">
+   {canDelete&&<button type="button" className="fin-btn fin-delete-link" disabled={busy} onClick={()=>{setError('');setConfirming(true);}}>Eliminar gasto</button>}
+   <div><button type="button" className="fin-btn" disabled={busy} onClick={close}>Cancelar</button><button type="submit" className="fin-btn fin-primary" disabled={busy}>{busy?'Guardando…':'Guardar'}</button></div></footer></form>}</section></div>;
 }

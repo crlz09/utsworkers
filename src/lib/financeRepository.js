@@ -33,3 +33,10 @@ export async function saveFinance(kind,payload,existing){
   if(!data)throw new Error('El registro cambió en otra sesión. Actualiza la vista y vuelve a intentarlo.');
   return data;
 }
+
+export async function deleteFinanceExpense(record){
+  if(record?.origin!=='Finance'||record.voided)throw new Error('Solo puedes eliminar gastos creados en Finance.');
+  const {data,error}=await supabase.rpc('finance_delete_expense',{p_id:record.id,p_version:record.version});
+  if(error)throw error;
+  if(data!==record.id)throw new Error('Actualiza Finance para comprobar la eliminación.');
+}

@@ -64,12 +64,22 @@ function reconcile(){
       }
     }
     SpreadsheetApp.flush();
-    const native=request_({op:'pull',present:rows.map(r=>r[5]).filter(Boolean)});
+    const native=request_({op:'pull',supportsRemoval:true,present:rows.map(r=>r[5]).filter(Boolean)});
     const categories={other:'Otros',fees:'Comisiones',training:'Cursos',insurance:'Seguros',equipment:'Equipos'};
     for(const item of native){
       const matches=[];
       rows.forEach((r,i)=>{if(r[5]===item.id)matches.push(i+2);});
       if(matches.length>1)throw Error('Duplicate Finance ID');
+      if(item.remove){
+        if(matches.length){
+          const range=exp.getRange(matches[0],1,1,6);
+          const current=range.getValues()[0];
+          if(current[5]!==item.id||current[4]!=='Finance')throw Error('Expense identity changed');
+          range.clearContent();
+          SpreadsheetApp.flush();
+        }
+        continue;
+      }
       const values=[item.day,item.description,categories[item.category],Number(item.amount),'Finance',item.id];
       if(matches.length&&values.every((v,j)=>v===rows[matches[0]-2][j]))continue;
       const row=matches[0]||exp.getLastRow()+1;

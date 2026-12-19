@@ -47,3 +47,10 @@
 }
 .fin-table .fin-edit-amount:hover{background:#edf6fc}
 .fin-table .fin-edit-amount:focus-visible{outline:2px solid #155f92;outline-offset:2px}
+
+.fin-dialog .fin-edit-footer,.fin-dialog .fin-confirm-delete footer{flex-wrap:wrap}
+.fin-dialog .fin-delete-link{color:#ad2433;border-color:transparent;background:transparent}
+.fin-dialog .fin-delete-link:hover{background:#fff1f2;color:#981c2b}
+.fin-dialog .fin-delete-confirm{background:#b42332;border-color:#b42332;color:white}
+.fin-dialog .fin-delete-confirm:hover{background:#931928;color:white}
+.fin-confirm-delete>p{margin:18px 24px;color:#46596f;line-height:1.5;overflow-wrap:anywhere}
