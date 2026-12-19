@@ -75,7 +75,12 @@ function reconcile(){
           const range=exp.getRange(matches[0],1,1,6);
           const current=range.getValues()[0];
           if(current[5]!==item.id||current[4]!=='Finance')throw Error('Expense identity changed');
-          range.clearContent();
+          const sheetRow=matches[0];
+          const extra=exp.getLastColumn()-6;
+          if(extra>0&&!exp.getRange(sheetRow,7,1,extra).isBlank())throw Error('Unexpected data beyond expense columns');
+          exp.deleteRow(sheetRow);
+          // Later matches in this batch must use the shifted sheet positions.
+          rows.splice(sheetRow-2,1);
           SpreadsheetApp.flush();
         }
         continue;
