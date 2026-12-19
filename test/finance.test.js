@@ -33,3 +33,10 @@ test('unknown invoice payroll keeps receivables but leaves profit and balance pe
  assert.equal(financePayload('income',values).payroll_cost,null);
  assert.equal(financePayload('income',{...values,payroll_cost:'0'}).payroll_cost,'0.00');
 });
+test('mixed deposits count allocations once and settled adjustments have no balance due',()=>{
+ const line={reference_date:'2026-12-13',payroll_cost:20,payment_id:'mixed',billed:100};
+ const s=financeSummary([{...line,amount:95,paid_at:'2026-12-15'},{...line,amount:60}],[]);
+ assert.equal(s.revenue,15500);
+ assert.equal(s.receivables,4000);
+ assert.equal(s.balance,11500);
+});

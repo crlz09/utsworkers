@@ -20,7 +20,7 @@ export function financeSummary(entries,expenses,period='all') {
   const payroll=pendingPayroll.length?null:income.reduce((n,r)=>n+cents(r.payroll_cost),0);
   const overhead=costs.reduce((n,r)=>n+(r.amount==null?0:cents(r.amount)),0);
   const pending=costs.filter(r=>r.amount==null);
-  const receivables=income.filter(r=>!r.paid_at).reduce((n,r)=>n+cents(r.amount),0);
+  const receivables=income.filter(r=>!r.paid_at).reduce((n,r)=>n+(r.billed==null?cents(r.amount):Math.max(0,cents(r.billed)-cents(r.amount))),0);
   const weeks=new Map();
   for(const r of income){const week=financeWeek(r.reference_date),row=weeks.get(week)||{week,revenue:0,payroll:0,profit:0};row.revenue+=cents(r.amount);row.payroll+=cents(r.payroll_cost);row.pendingPayroll=(row.pendingPayroll||0)+(r.payroll_cost==null?1:0);row.profit=row.pendingPayroll?null:row.revenue-row.payroll;weeks.set(week,row);}
   return {income,costs,revenue,payroll,overhead,pending,pendingPayroll,receivables,gross:payroll==null?null:revenue-payroll,balance:payroll==null?null:revenue-payroll-overhead,weeks:[...weeks.values()].sort((a,b)=>a.week.localeCompare(b.week))};

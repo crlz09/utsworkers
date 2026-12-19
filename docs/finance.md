@@ -1,13 +1,7 @@
-# Finanzas
+# Finance
 
-`/finance` shows weekly invoice margins, receivables, general expenses and an accumulated operating result. It is independent of Concept and does not make payments.
+UTS INVOICES in WEEKLY BREAKDOWN is the source for payment amounts, issue and payment dates, and payroll costs. For a mixed payment, allocate the deposit across column G and repeat the Payment ID in H. B is the invoice face value. Avoid counting its individual invoices again. Leave D blank until paid. Leave E blank for unknown costs. Finance includes receipts only. Unsettled differences appear as receivables.
 
-The result is invoice income minus payroll cost minus general expenses. Unpaid invoices count in the operating result and are shown separately as receivables. This is not a bank balance. General expenses are deducted once; adjustments already included in an invoice must not be added again. Notes about obligations remain outside the calculation until reviewed and entered appropriately.
+The private singleton finance_private.cts_sheet holds the last successful read. Seed it with a verified Drive revision after a fresh migration. The local Codex task checks the Drive modification time every 15 minutes while available. Finance reloads on focus and every minute while visible. The displayed timestamp belongs to the source file. Billing and Concept retain their own history independently.
 
-The initial history is imported once from the authorized source. New records and edits are stored in Supabase; the source spreadsheet is not automatically synchronized or modified. Source links identify each imported row. Unknown expense amounts remain `null`, visibly mark the result provisional and do not silently become confirmed zeros.
-
-Finance has its own membership list in the non-exposed `finance_private.allowed_users` table. It is provisioned for the two owner-approved Auth IDs outside source control. Payroll permissions, supervisor rights and editable user metadata do not grant Finance access. `finance_can_access` checks that membership. All tables enforce the same membership through RLS; `finance_snapshot` uses invoker permissions and reads one consistent snapshot. Anonymous access and non-member writes are denied.
-
-Expense and invoice changes are versioned and audit logged. An expense can be canceled and restored without deleting its history. Stable insert IDs avoid duplicate records after uncertain network responses. Updates require the version last read. Changes to membership require a privileged database operator; there is no UI or public API to grant access.
-
-Validation: `node --test test/finance.test.js test/payrollAccess.test.js`; production build; browser QA through `scripts/finance-preview-api.mjs` (loopback only, synthetic credentials); database access and rollback tests in `supabase/tests/finance_access.sql`. The preview API is not included in the application bundle and is never deployed as a service.
+Finance members can add expenses with a confirmed amount. Existing expenses remain in finance_expenses. The task appends new expenses to UTS EXPENSES using the Finance UUID in hidden F. UTS SUMMARY calculates weekly and monthly net results. The private refresh_uts function accepts A:I plus physical row number and expense A:F, using numeric Sheets date serials and nulls for empty cells. Membership remains managed in finance_private.allowed_users. Run supabase/tests/finance_sheet.sql with a provisioned member to verify permissions in a rolled-back transaction.
