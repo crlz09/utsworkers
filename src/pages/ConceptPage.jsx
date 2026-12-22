@@ -1,3 +1,4 @@
+import {mergeCts,highlightedRows,preliminaryCsv} from "../lib/conceptPreliminary";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Plus,
@@ -67,6 +68,7 @@ const fingerprint = (doc) =>
     weekEnding: doc.weekEnding,
     status: doc.status,
     rows: doc.rows,
+    ...(doc.ctsStage ? {ctsStage:doc.ctsStage,ctsVersion:doc.ctsVersion} : {}),
     ...(doc.ctsInvoiceSource ? { ctsInvoiceSource: doc.ctsInvoiceSource } : {}),
     removedRows: doc.removedRows || [],
     adjustments: doc.adjustments,
@@ -378,6 +380,7 @@ export default function ConceptPage() {
     blocked = useRef(false),
     generation = useRef(0),
     current = useRef(doc);
+  const [importStage,setImportStage]=useState("parcial");
   const ctsInput = useRef(null),
     gustoInput = useRef(null),
     gustoFile = useRef(null);
@@ -505,6 +508,8 @@ export default function ConceptPage() {
     [],
   );
   const issues = useMemo(() => (doc ? paymentIssues(doc) : []), [doc]);
+  const preliminary=doc?.ctsStage==="parcial";
+  const ctsBlocked=preliminary || doc?.rows.some(r=>r.ctsConflict || r.ctsPending);
   const locked = doc?.status !== "Draft",
     activeRow = doc?.rows.find((r) => r.id === selected);
   function changeRow(id, key, value) {
@@ -560,6 +565,8 @@ export default function ConceptPage() {
             gustoCode: "",
           };
         if (["workerId", "project"].includes(key)) patch.duplicateOverrideReason = "";
+        if(key==="acceptCts") patch={...r.sourceHours,ctsConflict:false,utsEntered:false,paymentConfirmed:false,w2Reviewed:false,billingConfirmed:false,hoursReason:""};
+        if(["regular","overtime","doubleTime"].includes(key) && r.ctsPending) patch.utsEntered=true;
         const next = { ...r, ...patch };
         if (
           [
@@ -567,7 +574,7 @@ export default function ConceptPage() {
             "overtime",
             "doubleTime",
             "workerId",
-            "perDiemType",
+            "perDiemType","acceptCts",
           ].includes(key) &&
           next.perDiemType === "hourly"
         )
@@ -676,10 +683,6 @@ export default function ConceptPage() {
   }
   async function importCts(file) {
     if (!file || !doc || locked) return;
-    if (doc.rows.length)
-      throw new Error(
-        "This draft already contains CTS hours. Reimport is blocked to prevent overwriting edits.",
-      );
     const sheets = await readImportFile(file),
       candidates = sheets.filter((s) =>
         s.data.some(
@@ -694,7 +697,17 @@ export default function ConceptPage() {
     const invoiceSource = conceptInvoiceSource(candidates[0].data, file.name, doc.weekEnding);
     if (report.weekEnding !== doc.weekEnding)
       throw new Error("CTS Week Ending does not match the selected payroll.");
-    const rows = report.entries.map((source) => {
+    const yellow = await highlightedRows(file);
+    const stage = importStage;
+    const premium = report.entries.filter(r=>r.overtime>0 && r.otBillRate === (r.billRate-invoiceSource.fee)*2 && r.otBillRate>0);
+    if(premium.length && window.confirm("El Excel indica tarifa doble en "+premium.map(r=>r.sourceName+" ("+r.overtime+" h)").join(", ")+". ¿Aplicar doble tiempo solo a la factura CTS? El pago UTS no cambia.")){
+      for(const source of premium){
+        const entry=invoiceSource.entries[report.entries.indexOf(source)];
+        if(entry.overtime){entry.doubleTime=entry.overtime;entry.overtime=0;}
+      }
+      invoiceSource.notes="Tarifa doble del Excel confirmada para facturación CTS. Verificar redondeos antes de facturar.";
+    }
+    const incoming = report.entries.map((source) => {
       const match = matchWorker(
           source.sourceName,
           directory.matchingWorkers,
@@ -702,6 +715,8 @@ export default function ConceptPage() {
         ),
         terms = assignmentTerms(match.worker?.id, directory, source.project);
       const line = applyEmployeeTerms(newLine(source, terms), terms);
+      const raw=candidates[0].data[source.sourceRow-1];
+      line.ctsPending=yellow.has(source.sourceRow) || [raw[2],raw[3]].every(v=>v==null||v==="");
       line.workerId = match.worker?.id || "";
       const people = template.filter(
         (t) =>
@@ -716,17 +731,18 @@ export default function ConceptPage() {
       if (people.length === 1) line.gustoCode = people[0].worker_code;
       return line;
     });
-    setDoc((d) => ({
-      ...d,
-      rows,
-      adjustments: report.adjustments,
-      sourceTotal: report.sourceTotal,
-      ctsInvoiceSource: invoiceSource,
-    }));
+    if(stage!=="parcial" && incoming.some(r=>r.ctsPending))
+      throw new Error("Hay filas amarillas o sin horas. Importa como parcial o solicita la versión final con ceros explícitos.");
+    const {rows,changes,removed}=mergeCts(doc.rows,incoming);
+    const adjustments=report.adjustments.map(a=>({...a,confirmed:doc.adjustments.some(old=>old.confirmed&&old.description===a.description&&old.amount===a.amount)}));
+    if(doc.rows.length && !window.confirm("Actualizar CTS · "+stage+" · "+changes.length+" cambios (REG/OT/DT)\n"+
+        changes.join("\n")+"\nTotal CTS: "+doc.sourceTotal+" → "+report.sourceTotal+"\nRevisa cargos y bajas. ¿Aplicar esta versión?")) return;
+    setDoc((d)=>({...d,rows,adjustments,ctsStage:stage,ctsVersion:(d.ctsVersion||0)+1,
+      removedRows:[...(d.removedRows||[]),...removed],sourceTotal:report.sourceTotal,
+      reconciliationReason:"",ctsInvoiceSource:invoiceSource}));
     setSaveState("Unsaved changes");
-    setNotice(
-      "CTS hours imported. Review worker matches, assignment terms and invoice adjustments.",
-    );
+    setImportStage("parcial");
+    setNotice("CTS "+stage+" · "+rows.filter(r=>r.ctsPending).length+" pendientes. Revisa los cambios antes de continuar.");
   }
   async function importGusto(file) {
     if (!file) return;
@@ -765,6 +781,7 @@ export default function ConceptPage() {
     setNotice("Gusto template loaded in memory. Tax identifiers discarded.");
   }
   async function transition(status, reason = "") {
+    if(ctsBlocked && status!=="Draft") throw new Error("Primero importa el CTS final y resuelve las discrepancias.");
     if (["Reviewed", "Approved"].includes(status) && issues.length)
       throw new Error("Resolve all critical exceptions first.");
     await persist(doc);
@@ -1018,6 +1035,7 @@ export default function ConceptPage() {
             ].map(([n, title, hint]) => {
               const disabled =
                 busy ||
+                (ctsBlocked && [2,4,5].includes(n)) ||
                 (n > 1 && !doc?.rows.length) ||
                 (n === 4 &&
                   !["Approved", "Exported", "Paid"].includes(doc?.status)) ||
@@ -1078,29 +1096,35 @@ export default function ConceptPage() {
             </section>
           ) : (
             <>
+              {doc.ctsStage && <div className="concept-alert">
+                <strong>CTS {doc.ctsStage} · v{doc.ctsVersion}</strong> · {doc.rows.filter(r=>r.ctsPending&&!r.utsEntered).length} esperando CTS · {doc.rows.filter(r=>r.ctsPending&&r.utsEntered).length} con horas UTS · {doc.rows.filter(r=>r.ctsConflict).length} discrepancias
+                {ctsBlocked && <p>Solo preparación. Factura, aprobación, Gusto y paystubs bloqueados.</p>}
+                {preliminary && <button onClick={()=>downloadFile(preliminaryCsv(doc),"PRELIMINAR-"+doc.weekEnding+".csv")}>CSV preliminar</button>}
+              </div>}
               {step === 1 && (
                 <ConceptCtsStage
-                  key={doc.id}
+                  key={doc.id+":"+doc.ctsVersion}
                   doc={doc}
                   directory={directory}
                   busy={busy}
+                  importStage={importStage} onStage={setImportStage}
                   onImport={() => ctsInput.current.click()}
                   onChange={changeRow}
                   onEdit={setSelected}
                   onReason={(value) =>
                     setDoc((d) => ({ ...d, reconciliationReason: value }))
                   }
-                  onConfirm={(readOnly) => run(() => confirmCts(readOnly))}
+                  onConfirm={(readOnly) => ctsBlocked ? setStep(3) : run(() => confirmCts(readOnly))}
                 />
               )}
-              {step === 2 && <CtsWeeklyPage key={doc.id} embedded weekEnding={doc.weekEnding} sourceReport={doc.ctsInvoiceSource} onContinue={() => setStep(3)} />}
+              {step === 2 && !ctsBlocked && <CtsWeeklyPage key={doc.id} embedded weekEnding={doc.weekEnding} sourceReport={doc.ctsInvoiceSource} onContinue={() => setStep(3)} />}
               {step === 3 && (
                 <ConceptPayrollStage
                   key={doc.id}
                   doc={doc}
                   directory={directory}
                   busy={busy}
-                  issues={issues}
+                  issues={ctsBlocked?[{message:"CTS final y conciliación requeridos."},...issues]:issues}
                   onChange={changeRow}
                   onEdit={setSelected}
                   onResolve={(id, action, reason) => setDoc(d => resolveConceptRow(d, id, action, reason))}

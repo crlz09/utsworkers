@@ -9,5 +9,6 @@ export function conceptOpeningStep(doc) {
   if(['Exported','Paid'].includes(doc.status)) return 5;
   if(doc.status==='Approved') return 4;
   if(doc.status==='Reviewed') return 3;
+  if(doc.ctsStage==='parcial'||doc.rows.some(r=>r.ctsConflict)) return 1;
   return doc.rows.length?2:1;
 }

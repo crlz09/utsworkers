@@ -9,7 +9,7 @@ export default function ConceptCtsStage({
   doc,
   directory,
   busy,
-  onImport,
+  onImport, importStage, onStage,
   onChange,
   onEdit,
   onReason,
@@ -18,6 +18,7 @@ export default function ConceptCtsStage({
   const [confirmed, setConfirmed] = useState(false),
     totals = summary(doc.rows, doc.adjustments),
     locked = doc.status !== "Draft";
+  const blocked=doc.ctsStage==="parcial" || doc.rows.some(r=>r.ctsConflict);
   const unresolved = doc.rows.filter(
     (r) => r.paymentIncluded !== false && !r.workerId,
   ).length;
@@ -35,12 +36,17 @@ export default function ConceptCtsStage({
             coincidencias con los empleados de UTS.
           </p>
         </div>
+        {!locked && <label>Archivo a importar
+          <select value={importStage} disabled={busy} onChange={e=>onStage(e.target.value)}>
+            <option value="parcial">Parcial</option><option value="final">Final</option><option value="revisado">Revisado</option>
+          </select>
+        </label>}
         <button
-          disabled={busy || locked || !!doc.rows.length}
+          disabled={busy || locked}
           onClick={onImport}
         >
           <Upload size={17} />
-          Cargar reporte CTS
+          {doc.rows.length?"Actualizar CTS":"Cargar reporte CTS"}
         </button>
       </div>
       {!doc.rows.length ? (
@@ -116,8 +122,14 @@ export default function ConceptCtsStage({
                       )}
                     </td>
                     <td>{r.project}</td>
-                    <td>{r.sourceHours.regular}</td>
-                    <td>{r.sourceHours.overtime}</td>
+                    {["regular","overtime"].map(k=><td key={k}>
+                      {r.ctsPending?"Pendiente":r.sourceHours[k]}
+                      {(r.ctsPending||r.ctsConflict) && <label>UTS {k==="regular"?"REG":"OT"}
+                        <input type="number" min="0" step="0.01" style={{width:90}} disabled={locked||busy||r.ctsConflict}
+                          value={r.utsEntered?r[k]:""} onChange={e=>onChange(r.id,k,e.target.value)}/>
+                      </label>}
+                      {k==="regular"&&r.ctsConflict&&<button disabled={locked||busy} onClick={()=>onChange(r.id,"acceptCts",true)}>Aceptar CTS</button>}
+                    </td>)}
                     <td>
                       <select
                         aria-label={`Empleado UTS para ${r.sourceName}`}
@@ -204,7 +216,7 @@ export default function ConceptCtsStage({
               className="concept-primary"
               disabled={
                 busy ||
-                (!locked &&
+                (!blocked && !locked &&
                   (!confirmed ||
                     unresolved > 0 ||
                     (mismatch && !doc.reconciliationReason?.trim())))
@@ -212,7 +224,7 @@ export default function ConceptCtsStage({
               onClick={() => onConfirm(locked)}
             >
               <CheckCircle2 size={17} />
-              {locked
+              {blocked ? "Preparar nómina preliminar" : locked
                 ? "Continuar a factura CTS"
                 : "Confirmar reporte y continuar"}
             </button>

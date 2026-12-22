@@ -88,11 +88,12 @@ export function calculateLine(row) {
     extras,
     deductions === null ? null : -deductions,
   ]);
-  const regularBilling = safe(row.regular, row.billRate);
+  const billed = row.ctsPending || row.ctsConflict ? row.sourceHours : row;
+  const regularBilling = safe(billed.regular, row.billRate);
   const overtimeBilling =
-    Number(row.overtime) === 0 ? 0 : safe(row.overtime, row.otBillRate);
+    Number(billed.overtime) === 0 ? 0 : safe(billed.overtime, row.otBillRate);
   const doubleTimeBilling =
-    Number(row.doubleTime) === 0 ? 0 : safe(row.doubleTime, row.dtBillRate);
+    Number(billed.doubleTime) === 0 ? 0 : safe(billed.doubleTime, row.dtBillRate);
   const serviceFee = safe(row.serviceFee),
     billPerDiem = safe(row.billPerDiem),
     billAdjustment = safe(row.billAdjustment);
