@@ -1,3 +1,4 @@
+import BioTerms from "../components/BioTerms";
 import WorkerDocumentPreview from "../components/WorkerDocumentPreview";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -13,7 +14,7 @@ import {
   TWO_SIDED_WORKER_DOCUMENT_TYPES,
   WORKER_DOCUMENT_TYPES,
 } from "../lib/workerDocuments";
-import { buildCtsBioBlob, createInitialCtsBio, sanitizeBioFileName } from "../lib/ctsBio";
+import { BIO_FIELDS, CTS_BIO_TRAVEL_OPTIONS, buildCtsBioBlob, editableCtsBio, sanitizeBioFileName, validateCtsBio } from "../lib/ctsBio";
 import { matchesSearchQuery } from "../lib/search";
 import {
   findLocationIdByState,
@@ -1137,20 +1138,17 @@ const bioInputStyle = {
 };
 
 function CtsBioModal({ worker, onClose, onSaved }) {
-  const [bio, setBio] = useState(() => createInitialCtsBio(worker));
+  const [bio, setBio] = useState(() => editableCtsBio(worker, worker.worker_documents?.find(doc =>
+    getWorkerDocumentCategoryKey(doc.document_type) === getWorkerDocumentCategoryKey(CTS_BIO_DOCUMENT_LABEL)
+  )?.bio_data));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const update = (field, value) => setBio((previous) => ({ ...previous, [field]: value }));
 
   const saveBio = async () => {
-    if (!bio.name.trim()) {
-      setError("Candidate name is required.");
-      return;
-    }
-    const experiencePercentageTotal = [bio.commercialExperience, bio.industrialExperience, bio.residentialExperience]
-      .reduce((sum, value) => sum + Number(value || 0), 0);
-    if (experiencePercentageTotal !== 100) {
-      setError(`Commercial, industrial, and residential experience must add up to 100%. Current total: ${experiencePercentageTotal}%.`);
+    const validationError = validateCtsBio(bio);
+    if (validationError) {
+      setError(validationError);
       return;
     }
 
@@ -1187,7 +1185,7 @@ function CtsBioModal({ worker, onClose, onSaved }) {
           file_type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
           file_size: blob.size,
           document_type: CTS_BIO_DOCUMENT_LABEL,
-          bio_data: bio,
+          bio_data: { ...bio, templateVersion: 3 },
         })
         .select("id")
         .single();
@@ -1222,13 +1220,6 @@ function CtsBioModal({ worker, onClose, onSaved }) {
     }
   };
 
-  const fields = [
-    ["name", "Name"], ["phone", "Phone"], ["email", "Email"], ["location", "Location"],
-    ["trade", "Trade"], ["totalExperience", "Total experience in trade (years)"],
-    ["commercialExperience", "Commercial experience (%)"],
-    ["industrialExperience", "Industrial experience (%)"],
-    ["residentialExperience", "Residential experience (%)"],
-  ];
   const percentageTotal = [bio.commercialExperience, bio.industrialExperience, bio.residentialExperience]
     .reduce((sum, value) => sum + Number(value || 0), 0);
 
@@ -1237,7 +1228,7 @@ function CtsBioModal({ worker, onClose, onSaved }) {
       <div style={{ width: "min(920px, 100%)", maxHeight: "94dvh", overflow: "auto", background: "white", borderRadius: 22, padding: 22, boxShadow: "0 28px 90px rgba(15,23,42,.28)", display: "grid", gap: 18 }}>
         <div style={{ display: "flex", justifyContent: "space-between", gap: 14, alignItems: "start" }}>
           <div>
-            <div style={{ color: "#2563eb", fontSize: 12, fontWeight: 900, letterSpacing: ".1em" }}>CTS CANDIDATE BIO</div>
+            <div style={{ color: "#2563eb", fontSize: 12, fontWeight: 900, letterSpacing: ".1em" }}>CTS SERVICE BIO</div>
             <h2 style={{ margin: "6px 0 5px", fontSize: 27 }}>Review before generating</h2>
             <div style={{ color: "#64748b", lineHeight: 1.5 }}>This is an independent copy. Changes here will not modify the candidate profile.</div>
           </div>
@@ -1245,18 +1236,25 @@ function CtsBioModal({ worker, onClose, onSaved }) {
         </div>
 
         <div className="filters-grid" style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 13 }}>
-          {fields.map(([fieldName, label]) => (
+          {BIO_FIELDS.map(([fieldName, label, type = "text", max]) => (
             <Field key={fieldName} label={label}>
               <input
-                type={fieldName.includes("Experience") ? "number" : "text"}
-                min={fieldName.includes("Experience") ? "0" : undefined}
-                max={fieldName !== "totalExperience" && fieldName.includes("Experience") ? "100" : undefined}
+                type={type}
+                min={type === "number" ? 0 : undefined}
+                max={max}
                 value={bio[fieldName]}
                 onChange={(event) => update(fieldName, event.target.value)}
                 style={bioInputStyle}
               />
             </Field>
           ))}
+          <BioTerms bio={bio} update={update} inputStyle={bioInputStyle} />
+          <Field label="Local / Traveler (UTS only) *">
+            <select aria-label="Local / Traveler" required value={bio.localTraveler} onChange={(event) => update("localTraveler", event.target.value)} style={bioInputStyle}>
+              <option value="">Select Local or Traveler</option>
+              {CTS_BIO_TRAVEL_OPTIONS.map((option) => <option key={option}>{option}</option>)}
+            </select>
+          </Field>
         </div>
         <div style={{ color: percentageTotal === 100 ? "#166534" : "#b45309", background: percentageTotal === 100 ? "#f0fdf4" : "#fffbeb", border: `1px solid ${percentageTotal === 100 ? "#bbf7d0" : "#fde68a"}`, borderRadius: 12, padding: "10px 12px", fontWeight: 800 }}>
           Experience distribution: {percentageTotal}% {percentageTotal === 100 ? "✓" : "— must total 100%"}
@@ -1269,13 +1267,10 @@ function CtsBioModal({ worker, onClose, onSaved }) {
           <Field label="Strengths — one strength per line">
             <textarea value={bio.strengths} onChange={(event) => update("strengths", event.target.value)} style={{ ...bioInputStyle, minHeight: 130, resize: "vertical" }} />
           </Field>
-          <Field label="Certifications">
+          <Field label="Certification(s) — one per line">
             <textarea value={bio.certifications} onChange={(event) => update("certifications", event.target.value)} style={{ ...bioInputStyle, minHeight: 76, resize: "vertical" }} />
           </Field>
-          <Field label="Languages">
-            <input value={bio.languages} onChange={(event) => update("languages", event.target.value)} style={bioInputStyle} />
-          </Field>
-          <Field label="Closing note">
+          <Field label="Internal notes (not in CTS document)">
             <textarea value={bio.notes} onChange={(event) => update("notes", event.target.value)} style={{ ...bioInputStyle, minHeight: 76, resize: "vertical" }} />
           </Field>
         </div>

@@ -1,18 +1,26 @@
+import BioTerms from "../components/BioTerms";
 import React, { useEffect, useState } from "react";
 import { Download, FilePenLine, Loader2, Save, Sparkles, X } from "lucide-react";
 import { useParams } from "react-router-dom";
 import CandidateWorkspaceTabs from "../components/CandidateWorkspaceTabs";
-import { createInitialCtsBio } from "../lib/ctsBio";
+import { BIO_FIELDS, CTS_BIO_TRAVEL_OPTIONS, editableCtsBio, validateCtsBio } from "../lib/ctsBio";
 import { downloadStoredCtsBio, findStoredCtsBio, replaceStoredCtsBio } from "../lib/ctsBioStorage";
 import { supabase } from "../lib/supabase";
 
-const BIO_FIELDS = [
-  ["name", "Name"], ["phone", "Phone"], ["email", "Email"], ["location", "Location"],
-  ["trade", "Trade"], ["totalExperience", "Total experience in trade (years)"],
-  ["commercialExperience", "Commercial experience (%)"],
-  ["industrialExperience", "Industrial experience (%)"],
-  ["residentialExperience", "Residential experience (%)"],
-];
+function BioCompensationFields({ bio, update, onBlur }) {
+  return (
+    <>
+      <BioTerms bio={bio} update={update} onBlur={onBlur} />
+      <label className="candidate-bio-field">
+        <span>Local / Traveler (UTS only) *</span>
+        <select className="candidate-bio-input" required value={bio.localTraveler ?? ""} onChange={(event) => update("localTraveler", event.target.value)} onBlur={onBlur}>
+          <option value="">Select Local or Traveler</option>
+          {CTS_BIO_TRAVEL_OPTIONS.map((option) => <option key={option}>{option}</option>)}
+        </select>
+      </label>
+    </>
+  );
+}
 
 export default function CandidateBioPage() {
   const { workerId = "" } = useParams();
@@ -21,9 +29,10 @@ export default function CandidateBioPage() {
   const [storedDocument, setStoredDocument] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [dirty, setDirty] = useState(false);
+  const [savedBio, setSavedBio] = useState(null);
   const [editorOpen, setEditorOpen] = useState(false);
   const [feedback, setFeedback] = useState({ error: "", success: "" });
+  const dirty = bio !== savedBio;
 
   useEffect(() => {
     let active = true;
@@ -38,9 +47,11 @@ export default function CandidateBioPage() {
         setFeedback({ error: error?.message || "Could not load candidate BIO data.", success: "" });
       } else {
         const existing = findStoredCtsBio(data.worker_documents);
+        const initialBio = editableCtsBio(data, existing?.bio_data);
         setWorker(data);
         setStoredDocument(existing);
-        setBio(existing?.bio_data || createInitialCtsBio(data));
+        setBio(initialBio);
+        setSavedBio(existing && existing.bio_data?.templateVersion !== 3 ? null : initialBio);
       }
       setLoading(false);
     };
@@ -50,20 +61,12 @@ export default function CandidateBioPage() {
 
   const update = (field, value) => {
     setBio((current) => ({ ...current, [field]: value }));
-    setDirty(true);
     setFeedback({ error: "", success: "" });
-  };
-
-  const validate = (source) => {
-    if (!source?.name?.trim()) return "Candidate name is required.";
-    const total = [source.commercialExperience, source.industrialExperience, source.residentialExperience]
-      .reduce((sum, value) => sum + Number(value || 0), 0);
-    return total === 100 ? "" : `Experience distribution must total 100%. Current total: ${total}%.`;
   };
 
   const saveBio = async ({ automatic = false } = {}) => {
     if (!worker || !bio || saving) return false;
-    const validationError = validate(bio);
+    const validationError = validateCtsBio(bio);
     if (validationError) {
       setFeedback({ error: validationError, success: "" });
       return false;
@@ -71,9 +74,9 @@ export default function CandidateBioPage() {
     setSaving(true);
     setFeedback({ error: "", success: "" });
     try {
-      const nextDocument = await replaceStoredCtsBio({ workerId: worker.id, bio, existingDocument: storedDocument });
+      const nextDocument = await replaceStoredCtsBio({ workerId: worker.id, bio: { ...bio, templateVersion: 3 }, existingDocument: storedDocument });
       setStoredDocument(nextDocument);
-      setDirty(false);
+      setSavedBio(bio);
       setFeedback({ error: "", success: automatic ? "Changes saved automatically." : "BIO generated and stored." });
       return true;
     } catch (error) {
@@ -136,17 +139,20 @@ export default function CandidateBioPage() {
       <main className="candidate-bio-shell">
         <section className="candidate-bio-card">
           <div className="candidate-bio-head">
-            <div><div className="candidate-bio-kicker">CTS CANDIDATE BIO</div><h1>{storedDocument ? "Edit stored BIO" : "Candidate BIO"}</h1><div style={{ color: "#6b7b8f", lineHeight: 1.5 }}>{storedDocument ? "Changes are saved and the DOCX is replaced automatically when you leave a field." : "Generate an editable BIO from the candidate's current profile."}</div></div>
-            {storedDocument ? <div className="candidate-bio-actions"><button className="candidate-bio-button" type="button" onClick={downloadBio}><Download size={16} /> Download</button><button className="candidate-bio-button primary" type="button" disabled={!dirty || saving} onClick={() => void saveBio({ automatic: true })}>{saving ? <Loader2 className="spin" size={16} /> : <Save size={16} />}{saving ? "Saving..." : dirty ? "Save now" : "Saved"}</button></div> : null}
+            <div><div className="candidate-bio-kicker">CTS SERVICE BIO</div><h1>{storedDocument ? "Edit stored BIO" : "Candidate BIO"}</h1><div style={{ color: "#6b7b8f", lineHeight: 1.5 }}>{storedDocument ? "Changes are saved and the DOCX is replaced automatically when you leave a field." : "Generate an editable BIO from the candidate's current profile."}</div></div>
+            {storedDocument ? <div className="candidate-bio-actions"><button className="candidate-bio-button" type="button" disabled={saving} onClick={downloadBio}><Download size={16} /> {dirty ? "Download previous file" : "Download"}</button><button className="candidate-bio-button primary" type="button" disabled={!dirty || saving} onClick={() => void saveBio({ automatic: true })}>{saving ? <Loader2 className="spin" size={16} /> : <Save size={16} />}{saving ? "Saving..." : dirty ? "Save now" : "Saved"}</button></div> : null}
           </div>
 
           {loading ? <div className="candidate-bio-empty"><span><Loader2 className="spin" size={26} /><br />Loading BIO...</span></div> : !bio ? <div className="candidate-bio-empty">Candidate data is unavailable.</div> : !storedDocument ? (
             <div className="candidate-bio-empty"><div><div className="candidate-bio-empty-icon"><FilePenLine size={34} /></div><h2 style={{ margin: "0 0 8px" }}>No BIO stored</h2><p style={{ margin: "0 auto 20px", maxWidth: 520, color: "#6b7b8f", lineHeight: 1.6 }}>Review the information imported from this candidate's profile and complete anything missing before generating the document.</p><button className="candidate-bio-button primary" type="button" disabled={saving} onClick={() => { setFeedback({ error: "", success: "" }); setEditorOpen(true); }}><Sparkles size={17} /> Generate BIO</button></div></div>
           ) : (
             <div className="candidate-bio-form">
-              <div className="candidate-bio-grid">{BIO_FIELDS.map(([field, label]) => <label className="candidate-bio-field" key={field}><span>{label}</span><input className="candidate-bio-input" type={field.includes("Experience") ? "number" : "text"} value={bio[field] || ""} onChange={(event) => update(field, event.target.value)} onBlur={autoSave} /></label>)}</div>
+              <div className="candidate-bio-grid">
+                {BIO_FIELDS.map(([field, label, type = "text", max]) => <label className="candidate-bio-field" key={field}><span>{label}</span><input className="candidate-bio-input" type={type} min={type === "number" ? 0 : undefined} max={max} value={bio[field] ?? ""} onChange={(event) => update(field, event.target.value)} onBlur={autoSave} /></label>)}
+                <BioCompensationFields bio={bio} update={update} onBlur={autoSave} />
+              </div>
               <div className="candidate-bio-distribution" style={{ background: percentageTotal === 100 ? "#ecfdf3" : "#fff7ed", border: `1px solid ${percentageTotal === 100 ? "#bbf7d0" : "#fed7aa"}`, color: percentageTotal === 100 ? "#166534" : "#9a3412" }}>Experience distribution: {percentageTotal}% {percentageTotal === 100 ? "✓" : "— must total 100%"}</div>
-              {[['projects','Project history — one project per line'],['strengths','Strengths — one per line'],['certifications','Certifications'],['languages','Languages'],['notes','Closing note']].map(([field,label]) => <label className="candidate-bio-field" key={field}><span>{label}</span><textarea className="candidate-bio-input" value={bio[field] || ""} onChange={(event) => update(field, event.target.value)} onBlur={autoSave} /></label>)}
+              {[['projects','Project history — one project per line'],['strengths','Strengths — one per line'],['certifications','Certification(s) — one per line'],['notes','Internal notes (not in CTS document)']].map(([field,label]) => <label className="candidate-bio-field" key={field}><span>{label}</span><textarea className="candidate-bio-input" value={bio[field] || ""} onChange={(event) => update(field, event.target.value)} onBlur={autoSave} /></label>)}
             </div>
           )}
           {feedback.error ? <div className="candidate-bio-feedback" style={{ background: "#fef2f2", border: "1px solid #fecaca", color: "#b91c1c" }}>{feedback.error}</div> : null}
@@ -157,13 +163,16 @@ export default function CandidateBioPage() {
         <div className="candidate-bio-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="candidate-bio-editor-title">
           <div className="candidate-bio-modal">
             <div className="candidate-bio-modal-head">
-              <div><div className="candidate-bio-kicker">CTS CANDIDATE BIO</div><h2 id="candidate-bio-editor-title" style={{ margin: "5px 0", fontSize: 27 }}>Review before generating</h2><div style={{ color: "#6b7b8f", lineHeight: 1.5 }}>Confirm every field and complete any information that is missing.</div></div>
+              <div><div className="candidate-bio-kicker">CTS SERVICE BIO</div><h2 id="candidate-bio-editor-title" style={{ margin: "5px 0", fontSize: 27 }}>Review before generating</h2><div style={{ color: "#6b7b8f", lineHeight: 1.5 }}>Confirm every field and complete any information that is missing.</div></div>
               <button className="candidate-bio-modal-close" type="button" onClick={() => setEditorOpen(false)} aria-label="Close BIO editor"><X size={18} /></button>
             </div>
             <div className="candidate-bio-form">
-              <div className="candidate-bio-grid">{BIO_FIELDS.map(([field, label]) => <label className="candidate-bio-field" key={field}><span>{label}</span><input className="candidate-bio-input" type={field.includes("Experience") ? "number" : "text"} value={bio[field] || ""} onChange={(event) => update(field, event.target.value)} /></label>)}</div>
+              <div className="candidate-bio-grid">
+                {BIO_FIELDS.map(([field, label, type = "text", max]) => <label className="candidate-bio-field" key={field}><span>{label}</span><input className="candidate-bio-input" type={type} min={type === "number" ? 0 : undefined} max={max} value={bio[field] ?? ""} onChange={(event) => update(field, event.target.value)} /></label>)}
+                <BioCompensationFields bio={bio} update={update} />
+              </div>
               <div className="candidate-bio-distribution" style={{ background: percentageTotal === 100 ? "#ecfdf3" : "#fff7ed", border: `1px solid ${percentageTotal === 100 ? "#bbf7d0" : "#fed7aa"}`, color: percentageTotal === 100 ? "#166534" : "#9a3412" }}>Experience distribution: {percentageTotal}% {percentageTotal === 100 ? "✓" : "— must total 100%"}</div>
-              {[['projects','Project history — one project per line'],['strengths','Strengths — one per line'],['certifications','Certifications'],['languages','Languages'],['notes','Closing note']].map(([field,label]) => <label className="candidate-bio-field" key={field}><span>{label}</span><textarea className="candidate-bio-input" value={bio[field] || ""} onChange={(event) => update(field, event.target.value)} /></label>)}
+              {[['projects','Project history — one project per line'],['strengths','Strengths — one per line'],['certifications','Certification(s) — one per line'],['notes','Internal notes (not in CTS document)']].map(([field,label]) => <label className="candidate-bio-field" key={field}><span>{label}</span><textarea className="candidate-bio-input" value={bio[field] || ""} onChange={(event) => update(field, event.target.value)} /></label>)}
               {feedback.error ? <div className="candidate-bio-feedback" style={{ marginTop: 0, background: "#fef2f2", border: "1px solid #fecaca", color: "#b91c1c" }}>{feedback.error}</div> : null}
               <div className="candidate-bio-actions"><button className="candidate-bio-button" type="button" disabled={saving} onClick={() => setEditorOpen(false)}>Cancel</button><button className="candidate-bio-button primary" type="button" disabled={saving} onClick={async () => { if (await saveBio()) setEditorOpen(false); }}>{saving ? <Loader2 className="spin" size={17} /> : <FilePenLine size={17} />}{saving ? "Generating..." : "Generate and save BIO"}</button></div>
             </div>

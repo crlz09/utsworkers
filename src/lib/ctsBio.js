@@ -1,16 +1,7 @@
-import {
-  AlignmentType,
-  Document,
-  Packer,
-  Paragraph,
-  PageOrientation,
-  TextRun,
-} from "docx";
+import JSZip from "jszip";
+import { profileRateForAssignment } from "./candidateCompensation.js";
 
-const FONT = "Arial";
-const BODY_SIZE = 27;
-const LABEL_SIZE = 27;
-const TITLE_SIZE = 64;
+export const CTS_BIO_TRAVEL_OPTIONS = ["Local", "Traveler"];
 
 const cleanLines = (value) => String(value || "")
   .split(/\r?\n|\s*;\s*/)
@@ -25,16 +16,48 @@ const experienceDistribution = (worker) => {
   ];
   const total = values.reduce((sum, value) => sum + value, 0);
   if (!total) return [0, 0, 0];
-  const commercial = Math.round((values[0] / total) * 100);
-  const industrial = Math.round((values[1] / total) * 100);
-  return [commercial, industrial, 100 - commercial - industrial];
+  // Allocate rounding remainders without inventing experience in another trade.
+  const shares = values.map(value => 100 * value / total);
+  const result = shares.map(Math.floor);
+  const order = [0, 1, 2].sort((a, b) => (shares[b] - result[b]) - (shares[a] - result[a]));
+  const remainder = 100 - result.reduce((a, b) => a + b);
+  for (const i of order.slice(0, remainder)) result[i]++;
+  return result;
 };
 
+export const BIO_FIELDS = [
+  ["name", "Name"], ["location", "Location"], ["trade", "Trade"], ["level", "Level"],
+  ["languages", "Language(s)"], ["dob", "DOB", "date"],
+  ["totalExperience", "Total experience in trade (years)", "number"],
+  ["experienceMonths", "Additional months (0–11)", "number", 11],
+  ["commercialExperience", "Commercial experience (%)", "number", 100],
+  ["industrialExperience", "Industrial experience (%)", "number", 100],
+  ["residentialExperience", "Residential experience (%)", "number", 100],
+];
+
+function projectTitle(project) {
+  return [project.project_name, project.project_location].filter(Boolean).join(", ");
+}
+
+function projectDetails(project) {
+  return [projectTitle(project), project.duration || project.project_duration,
+    project.description || project.project_description]
+    .filter(Boolean).map(value => String(value).replace(/\s+/g, " ").trim()).join(" — ");
+}
+
+// Older forms stored fees with currency and units in a single text field.
+function hourlyFee(value) {
+  const raw = String(value ?? "").trim();
+  const match = raw.match(/^\$?\s*(\d+(?:\.\d{1,2})?)\s*(?:\/\s*(?:hr|hour)|per hour)?(?:\s*service fee)?$/i);
+  return match?.[1] ?? "";
+}
+
 export function createInitialCtsBio(worker) {
+  const months = Math.round(Number(worker.total_experience_years || 0) * 12);
   const [commercialExperience, industrialExperience, residentialExperience] = experienceDistribution(worker);
   const projects = [...(worker.worker_projects || [])]
     .sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0))
-    .map((project) => [project.project_name, project.project_location].filter(Boolean).join(", "))
+    .map(projectDetails)
     .filter(Boolean);
   const certifications = worker.worker_certifications
     ?.map((item) => item.certifications?.name)
@@ -44,101 +67,140 @@ export function createInitialCtsBio(worker) {
       ? `${item.language_name} ${item.proficiency_percent}%`
       : item.language_name)
     .filter(Boolean) || [];
-  const localRate = String(worker.rate || "").trim();
-  const formattedRate = localRate && !localRate.startsWith("$") ? `$${localRate}` : localRate;
-
   return {
     name: worker.name || "",
     phone: worker.phone || "",
     email: worker.email || "",
     location: [worker.city, worker.state].filter(Boolean).join(", ") || worker.locations?.name || "",
     trade: worker.trades?.name || "",
-    totalExperience: String(worker.total_experience_years ?? ""),
+    suggestedRate: profileRateForAssignment(worker.rate),
+    localTraveler: "",
+    level: worker.trade_level || "",
+    dob: worker.date_of_birth?.slice(0, 10) || "",
+    dateAvailable: "ASAP",
+    serviceFee: "",
+    totalExperience: worker.total_experience_years == null ? "" : String(Math.floor(months / 12)),
+    experienceMonths: String(months % 12),
     commercialExperience: String(commercialExperience),
     industrialExperience: String(industrialExperience),
     residentialExperience: String(residentialExperience),
     projects: projects.join("\n"),
     strengths: cleanLines(worker.strengths).join("\n"),
-    certifications: certifications.join(", "),
+    certifications: certifications.join("\n"),
     languages: languages.join(", "),
-    notes: formattedRate ? `Can take Local jobs for a good rate (${formattedRate})` : "",
+    notes: "",
   };
 }
 
-const run = (text, options = {}) => new TextRun({
-  text: String(text ?? ""),
-  font: FONT,
-  size: BODY_SIZE,
-  ...options,
-});
+export function editableCtsBio(worker, saved) {
+  const initial = createInitialCtsBio(worker);
+  const bio = { ...initial, ...saved };
+  bio.dateAvailable ||= "ASAP";
+  bio.serviceFee = hourlyFee(bio.serviceFee);
+  if (saved?.projects && saved.templateVersion !== 3) {
+    const previous = [...(worker.worker_projects || [])]
+      .sort((a,b) => (a.sort_order || 0) - (b.sort_order || 0))
+      .map(projectTitle).filter(Boolean).join("\n");
+    if (saved.projects === previous) bio.projects = initial.projects;
+  }
+  if (saved?.certifications && !saved.templateVersion && !saved.certifications.includes("\n")) {
+    const original = initial.certifications;
+    if (original.replaceAll("\n", ", ") === saved.certifications) bio.certifications = original;
+  }
+  if (saved && saved.experienceMonths == null && Number(saved.totalExperience) % 1) {
+    const months = Math.round(Number(saved.totalExperience) * 12);
+    bio.totalExperience = String(Math.floor(months / 12));
+    bio.experienceMonths = String(months % 12);
+  }
+  return bio;
+}
 
-const field = (label, value, suffix = "") => new Paragraph({
-  spacing: { after: 235, line: 340 },
-  children: [
-    run(`${label}: `, { bold: true, size: LABEL_SIZE }),
-    run(`${value || ""}${suffix}`),
-  ],
-});
-
-const heading = (text) => new Paragraph({
-  spacing: { before: 130, after: 135, line: 340 },
-  children: [run(`${text}:`, { bold: true, size: LABEL_SIZE })],
-});
-
-const bullets = (values) => values.map((value) => new Paragraph({
-  bullet: { level: 0 },
-  spacing: { after: 125, line: 330 },
-  indent: { left: 430, hanging: 210 },
-  children: [run(value)],
-}));
-
-export async function buildCtsBioBlob(bio) {
-  const document = new Document({
-    styles: {
-      default: {
-        document: { run: { font: FONT, size: BODY_SIZE } },
-      },
-    },
-    sections: [{
-      properties: {
-        page: {
-          size: { width: 11906, height: 16838, orientation: PageOrientation.PORTRAIT },
-          margin: { top: 720, right: 900, bottom: 720, left: 900 },
-        },
-      },
-      children: [
-        new Paragraph({
-          alignment: AlignmentType.CENTER,
-          spacing: { after: 920, line: 520 },
-          children: [run("CANDIDATE BIO", { bold: true, size: TITLE_SIZE })],
-        }),
-        field("Name", bio.name),
-        field("Phone", bio.phone),
-        field("Email", bio.email),
-        field("Location", bio.location),
-        field("Trade", bio.trade),
-        field("Total Experience in Trade", bio.totalExperience, " Years"),
-        field("Commercial Experience", bio.commercialExperience, "%"),
-        field("Industrial Experience", bio.industrialExperience, "%"),
-        field("Residential Experience", bio.residentialExperience, "%"),
-        heading("Project History"),
-        ...bullets(cleanLines(bio.projects)),
-        heading("Strengths"),
-        ...bullets(cleanLines(bio.strengths)),
-        field("Certifications", bio.certifications),
-        field("Language", bio.languages),
-        new Paragraph({
-          alignment: AlignmentType.LEFT,
-          spacing: { before: 220, line: 340 },
-          children: [run(bio.notes, { bold: true })],
-        }),
-      ],
-    }],
-  });
-
-  return Packer.toBlob(document);
+export function validateCtsBio(bio) {
+  if (!bio?.name?.trim()) return "Candidate name is required.";
+  for (const [field, label, type, max] of BIO_FIELDS) {
+    const value = String(bio[field] ?? "").trim();
+    if (!value) return "Complete " + label + ".";
+    if (type === "number" && (!Number.isInteger(Number(value)) || Number(value) < 0 || Number(value) > max))
+      return "Check " + label + ".";
+    if (type === "date" && (!/^\d{4}-\d{2}-\d{2}$/.test(value) || !Number.isFinite(Date.parse(value)) || new Date(value).toISOString().slice(0,10) !== value))
+      return "Check " + label + ".";
+  }
+  if (!hourlyFee(bio.serviceFee) || !Number.isFinite(Number(hourlyFee(bio.serviceFee)))) return "Enter a service fee of zero or more, with up to two decimals.";
+  const date = bio.dateAvailable;
+  if (date !== "ASAP" && (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(Date.parse(date)) || new Date(date).toISOString().slice(0,10) !== date))
+    return "Select ASAP or a valid availability date.";
+  const rate = profileRateForAssignment(bio.suggestedRate);
+  if (!rate || !Number.isFinite(Number(rate))) {
+    return "Enter a suggested hourly rate greater than zero, with up to two decimals.";
+  }
+  if (!CTS_BIO_TRAVEL_OPTIONS.includes(bio.localTraveler)) return "Select Local or Traveler.";
+  const total = [bio.commercialExperience, bio.industrialExperience, bio.residentialExperience]
+    .reduce((sum, value) => sum + Number(value || 0), 0);
+  return total === 100 ? "" : `Experience distribution must total 100%. Current total: ${total}%.`;
 }
 
 export const sanitizeBioFileName = (name) => `${String(name || "Candidate")
   .trim()
   .replace(/[^a-zA-Z0-9_-]+/g, "_")}_CTS_BIO.docx`;
+
+const xmlText = value => String(value ?? "").trim()
+  .replace(/[^\t\n\r\u0020-\ud7ff\ue000-\ufffd\u{10000}-\u{10ffff}]/gu, "")
+  .replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
+const usDate = value => String(value || "").replace(/^(\d{4})-(\d\d)-(\d\d)$/, "$2/$3/$1");
+const valueRun = value => '<w:r><w:rPr><w:rFonts w:ascii="Aptos" w:hAnsi="Aptos"/></w:rPr><w:t xml:space="preserve">' +
+  value + '</w:t></w:r>';
+
+// Preserve the CTS package including its image relationships, page setup,
+// embedded fonts, list definitions and paragraph formatting.
+function fillServiceForm(xml, bio) {
+  const paragraphs = xml.match(/<w:p\b[^>]*>[\s\S]*?<\/w:p>/g);
+  if (paragraphs?.length !== 36 || !paragraphs[14].includes("Project(s) History") || !paragraphs[34].includes("Date Available"))
+    throw new Error("Unexpected CTS Service Bio template. Check the original file.");
+  const fields = new Map([
+    [2,bio.name],[3,bio.location],[4,[bio.trade,bio.level].filter(Boolean).join(" – ")],
+    [5,bio.languages],[6,usDate(bio.dob)],
+    [32,`$${Number(profileRateForAssignment(bio.suggestedRate)).toFixed(2)}/hr + $${Number(hourlyFee(bio.serviceFee)).toFixed(2)}/hr service fee`],
+    [34,usDate(bio.dateAvailable)],
+  ]);
+  const lists = new Map([[15,String(bio.projects || "").split(/\r?\n/).map(line => line.trim().replace(/^[•*-]\s*/, "")).filter(Boolean)], [21,cleanLines(bio.strengths)], [27,cleanLines(bio.certifications)]]);
+  const percentages = [bio.commercialExperience,bio.industrialExperience,bio.residentialExperience];
+  let index = 0;
+  return xml.replace(/<w:p\b[^>]*>[\s\S]*?<\/w:p>/g, paragraph => {
+    const i = index++;
+    // Keep a heading with its first item and the two closing fields together.
+    if ([14,20,26,32,33].includes(i)) paragraph = paragraph.replace("<w:pPr>", "<w:pPr><w:keepNext/>");
+    if (fields.has(i)) {
+      const space = i === 2 || i === 4 ? "" : " ";
+      return paragraph.replace("</w:p>", () => valueRun(space + xmlText(fields.get(i))) + "</w:p>");
+    }
+    if (i === 8) return paragraph
+      .replace("   Years", () => "  " + xmlText(bio.totalExperience) + " Years")
+      .replace("     Months", () => "    " + xmlText(bio.experienceMonths) + " Months");
+    if (i >= 10 && i <= 12) return paragraph.replace(/:\s+%/, () => ":  " + xmlText(percentages[i-10]) + "%");
+    for (const [start,items] of lists) {
+      if (i < start || i > start + 3) continue;
+      // Keep short bullets intact. Long descriptions can flow onto another page.
+      const bullet = (p,item) => (item?.length < 340 ? p.replace("<w:pPr>", "<w:pPr><w:keepLines/>") : p).replace("<w:t> </w:t>", () => "<w:t>" + (xmlText(item) || " ") + "</w:t>");
+      const line = bullet(paragraph,items[i-start]);
+      if (i !== start+3) return line;
+      // Longer histories continue as Word list items, never clipped.
+      const extra = paragraph.replace(/ w14:(paraId|textId)="[^"]*"/g,"");
+      return line + items.slice(4).map(item => bullet(extra,item)).join("");
+    }
+    return paragraph;
+  });
+}
+
+export async function buildCtsBioBlob(bio, templateBytes) {
+  const error = validateCtsBio(bio);
+  if (error) throw new Error(error);
+  if (!templateBytes) {
+    const response = await fetch(new URL("../assets/cts-service-bios.docx", import.meta.url));
+    if (!response.ok) throw new Error("Could not load the CTS Service Bio template.");
+    templateBytes = await response.arrayBuffer();
+  }
+  const zip = await JSZip.loadAsync(templateBytes);
+  const xml = await zip.file("word/document.xml").async("string");
+  zip.file("word/document.xml",fillServiceForm(xml,bio));
+  return zip.generateAsync({type:"blob",compression:"DEFLATE",mimeType:"application/vnd.openxmlformats-officedocument.wordprocessingml.document"});
+}
