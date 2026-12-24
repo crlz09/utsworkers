@@ -1,0 +1,11 @@
+.cb-report { margin: 12px 0; min-width: 0; }
+.cb-report h3 { margin: 18px 0 10px; }
+.cb-stats { display:flex; flex-wrap:wrap; gap:16px 44px; background:#edf6f7; padding:16px; border-radius:12px; color:#406071; }
+.cb-stats strong { display:block; font-size:22px; color:#123547; }
+.cb-report input { width:min(100%,320px); margin-bottom:10px; }
+.cb-scroll { max-height:52vh; overflow:auto; }
+.cb-scroll table { width:100%; border-collapse:collapse; font-size:14px; font-variant-numeric:tabular-nums; }
+.cb-scroll :is(td,th) { padding:10px; white-space:nowrap; border-bottom:1px solid #dae6ed; text-align:left; }
+.cb-scroll :is(td,th):nth-child(n+3):nth-child(-n+7) { text-align:right; }
+.cb-scroll th { position:sticky; top:0; background:#163c50; color:white; }
+.cb-scroll .cb-pending td { background:#fff1d6; color:#814608; }

@@ -1,3 +1,4 @@
+import ConceptBreakdown from "../components/ConceptBreakdown";
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "../lib/supabase";
 import { productCents, summary } from "../lib/conceptEngine";
@@ -5,7 +6,7 @@ import { productCents, summary } from "../lib/conceptEngine";
 const usd = cents => (cents / 100).toLocaleString("en-US", {style:"currency",currency:"USD"});
 const fields = "id,worker_id,worker_name,project_name,regular_hours,overtime_hours,hourly_rate,per_diem,net_payment,statement_number,revision";
 
-export default function ConceptPaidAdjustments({doc, busy}) {
+export default function ConceptPaidAdjustments({doc, busy, workers}) {
   const [data,setData] = useState(null);
   const [error,setError] = useState("");
   const [saving,setSaving] = useState(false);
@@ -55,6 +56,7 @@ export default function ConceptPaidAdjustments({doc, busy}) {
     {data && <>
       <p>Semana del {doc.weekEnding} · Nómina original <b>{usd(base)}</b> · Ajustes pagados <b>{usd(extra)}</b> · Total con ajustes <b>{usd(base+extra)}</b></p>
       <small>Estos pagos ya se realizaron. No se agregan al CSV de Gusto ni generan otra factura o paystub.</small>
+      <ConceptBreakdown doc={doc} links={rows} workers={workers} busy={busy||saving}/>
       {rows.map(link=>{
         const s=link.stub;
         return <article key={link.id}>
