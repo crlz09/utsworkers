@@ -749,3 +749,12 @@
 .concept-row-options small { display: block; white-space: normal; max-width: 24rem; }
 .concept-removed-rows { padding: 1rem; margin-block: 1rem; border: 1px solid #cbd5e1; border-radius: .8rem; }
 .concept-removed-rows > div { padding-block: .8rem; border-top: 1px solid #e2e8f0; }
+
+.concept-paid { overflow-wrap:anywhere; }
+.concept-paid article {margin:16px 0;padding:16px;border-left:4px solid #168773;background:#f4faf9}
+.concept-paid details {margin-top:12px}
+.concept-paid summary {cursor:pointer;color:#185c83;font-weight:650}
+.concept-paid article summary {color:#90530e}
+.concept-paid form {display:flex;gap:12px;flex-wrap:wrap;align-items:end;margin-top:12px}
+.concept-paid form label {display:grid;gap:6px;flex:1 1 220px;min-width:0}
+.concept-paid form :is(input,select) {min-width:0;width:100%}

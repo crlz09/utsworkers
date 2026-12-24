@@ -1,3 +1,4 @@
+import ConceptPaidAdjustments from "../components/ConceptPaidAdjustments";
 import {mergeCts,highlightedRows,preliminaryCsv} from "../lib/conceptPreliminary";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -1025,6 +1026,7 @@ export default function ConceptPage() {
               {saveState}
             </span>
           </section>
+          {doc?.status === "Paid" && <ConceptPaidAdjustments key={doc.id} doc={doc} busy={busy}/>}
           <nav className="concept-steps" aria-label="Proceso de nómina semanal">
             {[
               [1, "Cargar CTS", "Horas y empleados"],

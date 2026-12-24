@@ -1,0 +1,42 @@
+// Local PostgreSQL only. No production connection or worker data.
+import {readFileSync,readdirSync} from 'node:fs';
+import assert from 'node:assert/strict';
+const {PGlite}=await import(process.env.UTS_PGLITE_MODULE||'@electric-sql/pglite');
+const db=new PGlite();
+const migrations='supabase/migrations/';
+const source=readFileSync(migrations+readdirSync(migrations).find(f=>f.endsWith('_finance_concept_payroll_cost.sql')),'utf8');
+const patch=readFileSync(process.argv[2]||migrations+readdirSync(migrations).find(f=>f.endsWith('_concept_paid_adjustments.sql')),'utf8');
+try {
+ await db.exec(`create role anon;create role authenticated;create schema auth;create schema concept_private;create schema finance_private;
+ create table auth.users(id uuid primary key);
+ insert into auth.users values(gen_random_uuid());
+ create function auth.uid() returns uuid language sql security definer as $$select id from auth.users$$;
+ create function public.concept_can_access() returns boolean language sql as $$select current_setting('app.admin',true)='yes'$$;
+ create table workers(id uuid primary key);
+ insert into workers values(gen_random_uuid());
+ create table concept_payrolls(id uuid primary key,week_ending date,status text,payload jsonb,version int);
+ insert into concept_payrolls values(gen_random_uuid(),'2026-01-04','Paid','{"rows":[]}',3);
+ create table contractor_paystubs(id uuid primary key,worker_id uuid,period_end date,revision int,net_payment numeric);
+ insert into contractor_paystubs select gen_random_uuid(),id,'2026-01-04',1,150 from workers;
+ create table invoices(id uuid, invoice_number text,date_to date);
+ insert into invoices values(gen_random_uuid(),'UTS-CTS-20260104','2026-01-04');
+ create table finance_entries(id uuid, invoice_id uuid,voided bool,payroll_override bool,concept_payroll_id uuid,concept_payroll_version int,concept_payroll_cost numeric,payroll_cost numeric,payroll_override_reason text);
+ insert into finance_entries select gen_random_uuid(),i.id,false,false,p.id,3,500,500,'' from invoices i,concept_payrolls p;
+ create function finance_private.concept_payroll_amount(jsonb) returns numeric language sql as $$select 500$$;
+ grant select on public.concept_payrolls,public.contractor_paystubs to authenticated;
+ `+source.slice(source.indexOf('create function finance_private.sync_concept_payroll'),source.indexOf('create function finance_private.concept_payroll_changed')));
+ await db.exec(patch);
+ const add="insert into concept_payroll_adjustments(payroll_id,paystub_id,reason) select p.id,s.id,'Paid separately' from concept_payrolls p,contractor_paystubs s";
+ await db.exec("set role authenticated");
+ await assert.rejects(db.exec(add),/row-level security/);
+ await db.exec("set app.admin='yes'");
+ await db.exec(add);
+ await assert.rejects(db.exec(add),/duplicate key/);
+ await db.exec("update concept_payroll_adjustments set cts_reference='receipt 101'");
+ await assert.rejects(db.exec("update concept_payroll_adjustments set cts_reference='receipt 102'"),/already/);
+ await assert.rejects(db.exec("update concept_payroll_adjustments set reason='change'"),/permission/);
+ await db.exec('reset role');
+ await assert.rejects(db.exec("update concept_payrolls set payload=jsonb_build_object('rows',jsonb_build_array(jsonb_build_object('workerId',(select id from workers))))"),/ajuste pagado/);
+ assert.equal((await db.query('select payroll_cost from finance_entries')).rows[0].payroll_cost,'650');
+ console.log('Access, paid cost, acknowledgement and duplicate prevention OK');
+} catch(e){console.error(e.message);process.exitCode=1;} finally{await db.close()}
