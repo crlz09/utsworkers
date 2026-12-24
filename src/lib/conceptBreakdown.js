@@ -30,14 +30,14 @@ export function breakdown(doc, links, workers = []) {
     lines.push([adj.description,"",null,number(adj.amount),null,null,null,"Ajuste CTS"]);
   }
   let extra = 0;
-  const adjustments = links.map(({stub:s,recognized_at,cts_reference,reason})=>{
+  const adjustments = links.map(({stub:s,recognized_at,cts_reference,reason,cts_approved_at,cts_approval_reference,expected_invoice_week})=>{
     const h = Number(s.regular_hours)+Number(s.overtime_hours);
     const paid = productCents(s.net_payment);
     extra += paid;
-    const status = recognized_at ? "Reconocido" : "Pendiente CTS";
+    const status = recognized_at ? "Reconocido" : cts_approved_at ? "Aprobado por CTS, pendiente de facturación" : "Pendiente CTS";
     lines.unshift([s.worker_name,s.project_name,null,null,h,dollars(paid),recognized_at?0:h,"Ajuste · "+status]);
     return [s.worker_name,s.project_name,Number(s.regular_hours),Number(s.overtime_hours),Number(s.hourly_rate),
-      Number(s.per_diem),dollars(paid),status,s.statement_number,cts_reference,reason];
+      Number(s.per_diem),dollars(paid),status,s.statement_number,cts_reference,reason,cts_approval_reference,expected_invoice_week];
   });
   const pending = sum(lines.map(row=>row[6]||0));
   const total = totals.incomplete ? null : dollars(totals.totalPay+extra);
@@ -46,14 +46,14 @@ export function breakdown(doc, links, workers = []) {
   const sheets = [
     ["Resumen",["Semana",doc.weekEnding],[
       ["Estado",stage],["Total reportado por CTS",source],["Nómina UTS base",totals.incomplete?null:dollars(totals.totalPay)],
-      ["Ajustes ya pagados",dollars(extra)],["Total UTS con ajustes",total],["Horas pendientes CTS",pending],
+      ["Ajustes ya pagados",dollars(extra)],["Total UTS con ajustes",total],["Horas por conciliar",pending],
       ["Importes UTS","Antes de retenciones W2"],["Ajustes","Incluidos una sola vez en el total UTS"],
       ["Fuente CTS","Reporte original, sin reconocimientos posteriores"]
     ],[]],
     ["Comparación",["Empleado / concepto","Proyecto","Horas CTS","Monto CTS","Horas UTS","Pago UTS","H. pendientes","Estado"],lines,[3,5]],
     ["CTS",["Empleado / concepto","Proyecto","REG","OT","DT","Tarifa REG","Tarifa OT","Tarifa DT","Service fee","Per diem","Monto CTS","Nota","Fila"],cts,[5,6,7,8,9,10]],
     ["UTS",["Empleado","Proyecto","REG","OT","DT","Tarifa","Pago REG","Pago OT","Pago DT","Per diem","Extras","Descuentos","Pago base","Estado","Nombre CTS"],uts,[5,6,7,8,9,10,11,12]],
-    ["Payroll Adjustments",["Empleado","Proyecto","REG","OT","Tarifa","Per diem","Ya pagado","Estado CTS","Comprobante","Referencia CTS","Motivo"],adjustments,[4,5,6]]
+    ["Payroll Adjustments",["Empleado","Proyecto","REG","OT","Tarifa","Per diem","Ya pagado","Estado CTS","Comprobante","Referencia CTS","Motivo","Aprobación CTS","Semana prevista"],adjustments,[4,5,6]]
   ];
   return {stage,source,total,pending,lines,sheets};
 }

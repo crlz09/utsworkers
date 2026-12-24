@@ -1,5 +1,5 @@
 import ConceptBreakdown from "../components/ConceptBreakdown";
-import ConceptPaidAdjustments from "../components/ConceptPaidAdjustments";
+import ConceptPaidAdjustments, {ExpectedAdjustments} from "../components/ConceptPaidAdjustments";
 import {mergeCts,highlightedRows,preliminaryCsv} from "../lib/conceptPreliminary";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -1027,6 +1027,7 @@ export default function ConceptPage() {
               {saveState}
             </span>
           </section>
+          {doc && <ExpectedAdjustments key={doc.weekEnding} doc={doc}/>}
           {doc?.status === "Paid" && <ConceptPaidAdjustments workers={directory.workers} key={doc.id} doc={doc} busy={busy}/>}
           {doc?.rows.length > 0 && doc.status !== "Paid" && <ConceptBreakdown key={doc.id} doc={doc} workers={directory.workers} busy={busy}/>}
           <nav className="concept-steps" aria-label="Proceso de nómina semanal">

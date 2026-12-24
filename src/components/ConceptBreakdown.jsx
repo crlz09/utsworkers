@@ -33,7 +33,7 @@ export default function ConceptBreakdown({doc,links=[],workers,busy}) {
       <div className="cb-stats">
         <span>Reporte original CTS<strong>{money(report.source)}</strong></span>
         <span>UTS con ajustes<strong>{money(report.total)}</strong></span>
-        <span>Horas pendientes CTS<strong>{report.pending}</strong></span>
+        <span>Horas por conciliar<strong>{report.pending}</strong></span>
       </div>
       <p>Importes UTS antes de retenciones W2. El Excel incluye toda la semana actual, incluso cambios sin guardar.</p>
       {report.total==null && <p role="alert">Faltan datos de cálculo. El total UTS se mostrará al completarlos.</p>}
