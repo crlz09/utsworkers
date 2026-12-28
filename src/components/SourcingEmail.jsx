@@ -14,7 +14,7 @@ const contacts=[
 export default function SourcingEmail(props){
   const [open,setOpen]=useState(false);
   return <>
-    <button type="button" className="btn white" onClick={()=>setOpen(true)}><Mail size={16}/>Sourcing email</button>
+    <button type="button" className={props.buttonClass || "btn white"} onClick={()=>setOpen(true)}><Mail size={16}/>Sourcing email</button>
     {open && <Composer {...props} close={()=>setOpen(false)}/>}
   </>;
 }

@@ -1,3 +1,4 @@
+import SourcingEmail from "../components/SourcingEmail";
 import "./ProjectsTablet.css";
 import CandidateCompensationEditor, { CandidateCompensationInputs } from "../components/CandidateCompensationEditor";
 import { candidateCompensationPayload, profileRateForAssignment, perDiemValue } from "../lib/candidateCompensation";
@@ -1798,6 +1799,9 @@ function JobDetailView({
               <Download size={13} />
               CSV
             </button>
+            {mode === "admin" && <SourcingEmail job={job} buttonClass="mini-action-btn" assigned={candidates.map(r=>({
+              ...r,worker_name:r.worker?.name || r.name_snapshot,worker_phone:r.worker?.phone || r.phone_snapshot,worker_email:r.worker?.email
+            }))}/>}
             {mode === "admin" ? (
               <button className="mini-action-btn" type="button" onClick={onAddCandidateClick} disabled={addingCandidate}>
                 <Plus size={13} />
