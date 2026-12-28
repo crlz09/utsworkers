@@ -52,3 +52,19 @@ export function gmailUrl({to,cc,bcc,subject}) {
   }
   return "https://mail.google.com/mail/u/cmolina@universaltalentsource.com/?"+params;
 }
+
+// Manual sourcing never inherits a previous assignment's project or negotiated rate.
+export function sourcingDefaults(job,manualName=""){
+  const project=job?[job.level_type,job.city].filter(Boolean).join(" - "):manualName.trim();
+  const location=job?[job.city,job.state].filter(Boolean).join(", "):"";
+  const name=job?.level_type || project || "requested";
+  return {
+    project,
+    subject:project?"Candidates for "+project:"Available candidates",
+    before:"Good afternoon Omar,\n\nHere are the candidates available for the "+name+" project"+(location?" in "+location:"")+":"
+  };
+}
+
+export function projectRows(rows,project){
+  return rows.map(row=>row.project==null?{...row,project}:row);
+}

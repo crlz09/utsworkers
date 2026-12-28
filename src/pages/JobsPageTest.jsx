@@ -2526,6 +2526,7 @@ export default function JobsPageTest({ mode = "admin" }) {
                   <div className="view-actions">
                     {activeView.type === "candidate" ? (
                       <>
+                        {mode === "admin" && <SourcingEmail directory={workers}/>}
                         <button className="btn white" type="button" onClick={printCandidateView} disabled={!viewCandidates.length}>
                           <Printer size={15} />
                           Print

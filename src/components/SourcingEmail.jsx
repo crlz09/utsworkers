@@ -1,7 +1,7 @@
 import {useEffect,useRef,useState} from "react";
 import {Mail,Copy,X,ExternalLink} from "lucide-react";
 import {supabase} from "../lib/supabase";
-import {candidate,columns,privateFields,message,gmailUrl} from "../lib/sourcing";
+import {candidate,columns,privateFields,message,gmailUrl,sourcingDefaults,projectRows} from "../lib/sourcing";
 import "./SourcingEmail.css";
 
 const contacts=[
@@ -19,15 +19,17 @@ export default function SourcingEmail(props){
   </>;
 }
 
-function Composer({job,assigned,close}){
+function Composer({job,assigned=[],directory=[],close}){
   const dialog=useRef(null);
-  const project=[job.level_type,job.city].filter(Boolean).join(" - ");
-  const location=[job.city,job.state].filter(Boolean).join(", ");
-  const [mail,setMail]=useState({to:contacts[0][1],cc:"",bcc:"",subject:"Candidates for "+project,
-    before:"Good afternoon Omar,\n\nHere are the candidates available for the "+(job.level_type||"requested")+" project"+(location?" in "+location:"")+":",
+  const [manualName,setManualName]=useState("");
+  const {project,subject,before}=sourcingDefaults(job,manualName);
+  const needsProject=!job&&!project;
+  const [draft,setMail]=useState({to:contacts[0][1],cc:"",bcc:"",
     after:"Please let me know if you have any questions.\n\nBest Regards,"});
   const [date,setDate]=useState("");
-  const [rows,setRows]=useState([]);
+  const mail={subject,before,...draft};
+  const [entries,setRows]=useState([]);
+  const rows=projectRows(entries,project);
   const [query,setQuery]=useState("");
   const [results,setResults]=useState([]);
   const [searchStatus,setSearchStatus]=useState("");
@@ -61,6 +63,12 @@ function Composer({job,assigned,close}){
     if(!r.worker_id)continue;
     people.set(r.worker_id,{worker:{id:r.worker_id,name:r.worker_name,email:r.worker_email,phone:r.worker_phone},assignment:r,info:"Project · "+r.candidate_status});
   }
+  const term=query.trim().toLowerCase();
+  for(const worker of directory){
+    if(!term || [worker.name,worker.email,worker.phone].some(value=>String(value||"").toLowerCase().includes(term))){
+      people.set(worker.id,{worker,info:"Directory"});
+    }
+  }
   for(const worker of results)if(!people.has(worker.id))people.set(worker.id,{worker,info:[worker.city,worker.state].filter(Boolean).join(", ")||"Directory"});
   const options=[...people.values()].filter(({worker,assignment})=>!assignment || [worker.name,assignment.name_snapshot,worker.email].join(" ").toLowerCase().includes(query.trim().toLowerCase()));
 
@@ -73,14 +81,14 @@ function Composer({job,assigned,close}){
         .select("id,name,email,phone,rate,date_of_birth,ssn_last4")
         .eq("id",worker.id).maybeSingle();
       const selected=data?{...candidate(data,assignment,project),...privateFields(data)}:row;
-      setRows(old=>[...old,selected]);
+      setRows(old=>[...old,{...selected,project:null}]);
       setEditing(row.id);
       setNotice(error||!data?"Profile unavailable. Check the fields manually.":"");
     }catch{setNotice("Could not load the candidate. Please try again.");}
     finally{setLoading(false);}
   }
   function remove(id){
-    setRows(rows.filter(r=>r.id!==id));setNotice("");
+    setRows(old=>old.filter(r=>r.id!==id));setNotice("");
     if(editing===id)setEditing(null);
   }
   function toggleColumn(k){
@@ -111,8 +119,12 @@ function Composer({job,assigned,close}){
     return <label>{label}{area?<textarea rows={3} {...props}/>:<input {...props}/>}</label>;
   };
   return <dialog ref={dialog} className="sourcing" aria-label="Sourcing email" onCancel={e=>{e.preventDefault();dismiss();}}>
-    <header><div><small>PROJECTS / {project}</small><h2>Sourcing email</h2></div><button onClick={dismiss} aria-label="Close draft"><X size={18}/></button></header>
+    <header><div><small>PROJECTS / {job?project:"All Candidates"}</small><h2>Sourcing email</h2></div><button onClick={dismiss} aria-label="Close draft"><X size={18}/></button></header>
     <div className="se-scroll">
+      {!job && <section>
+        <label>Project name<input required value={manualName} placeholder="e.g. Walmart - Avon" onChange={e=>{setManualName(e.target.value);setNotice("");}}/></label>
+        <small>Used in the subject, message and table unless edited individually. No project or assignment will be created.</small>
+      </section>}
       <section className="se-grid">
         <div>
           <h3>Candidates · {rows.length} selected</h3>
@@ -148,18 +160,18 @@ function Composer({job,assigned,close}){
           <div className="se-row">{rows.map(r=><button key={r.id} aria-pressed={editing===r.id} onClick={()=>setEditing(r.id)}>{r.name||"Unnamed"}</button>)}</div>
           {current && <div className="se-fields">{keys.map(k=><label key={k}>{columns[k]}<input autoComplete="off" disabled={loading} value={current[k]} placeholder={k==="rate"?"$30 + 4.5/hr":k==="english"?"80%":"—"} onChange={e=>{
               const v=k==="last"?e.target.value.replace(/\D/g,"").slice(0,4):e.target.value;
-              setRows(rows.map(r=>r.id===editing?{...r,[k]:v}:r));setNotice("");
+              setRows(old=>old.map(r=>r.id===editing?{...r,[k]:v}:r));setNotice("");
             }}/></label>)}<button disabled={loading} onClick={()=>remove(current.id)}>Remove candidate</button></div>}
           {missing>0 && <p className="se-warning">{missing} of {rows.length} rows have blank fields. Review rates and any additional hourly fee before copying.</p>}
         </>}
       </section>
       <section><h3>Gmail preview</h3>{rows.length?<div className="se-preview" dangerouslySetInnerHTML={{__html:body.html}}/>:<p>Select candidates to preview the email.</p>}</section>
     </div>
-    <footer><span role="status">{notice||"Copy the body, then open Gmail and paste. Nothing is sent automatically."}</span>
-      <button onClick={()=>copy("subject")}>Copy subject</button>
-      <button disabled={!rows.length||loading||invalidLast} onClick={()=>copy("table")}>Copy table</button>
-      <button className="se-primary" disabled={!rows.length||loading||invalidLast} onClick={()=>copy("message")}><Copy size={15}/>Copy body + table</button>
-      <button disabled={!rows.length||loading||invalidLast} onClick={gmail}>Open Gmail <ExternalLink size={15}/></button>
+    <footer><span role="status">{notice||(needsProject?"Enter a project name to continue.":"Copy the body, then open Gmail and paste. Nothing is sent automatically.")}</span>
+      <button disabled={needsProject} onClick={()=>copy("subject")}>Copy subject</button>
+      <button disabled={needsProject||!rows.length||loading||invalidLast} onClick={()=>copy("table")}>Copy table</button>
+      <button className="se-primary" disabled={needsProject||!rows.length||loading||invalidLast} onClick={()=>copy("message")}><Copy size={15}/>Copy body + table</button>
+      <button disabled={needsProject||!rows.length||loading||invalidLast} onClick={gmail}>Open Gmail <ExternalLink size={15}/></button>
     </footer>
   </dialog>;
 }
