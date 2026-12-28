@@ -1,0 +1,35 @@
+dialog.sourcing { width:min(1190px,96vw); max-width:96vw; max-height:94dvh; margin:auto; padding:0; border:0; border-radius:18px; box-shadow:0 24px 80px #10284933; color:#16334a; font:14px/1.45 Inter,Arial,sans-serif; }
+.sourcing::backdrop { background:#10253e88; }
+.sourcing[open] { display:flex; flex-direction:column; }
+.sourcing * { box-sizing:border-box; }
+.sourcing :is(header,footer,.se-row) { display:flex; gap:9px; align-items:center; flex-wrap:wrap; }
+.sourcing :is(header,footer) { padding:16px 24px; justify-content:space-between; background:white; }
+.sourcing h2,.sourcing h3 { margin:0; }
+.sourcing h2 { font-size:22px; }
+.sourcing h3 { margin:6px 0 12px; font-size:16px; }
+.sourcing small { display:block; color:#536f86; font-weight:500; }
+.sourcing .se-scroll { background:#f4f7fb; overflow:auto; padding:16px; overscroll-behavior:contain; }
+.sourcing section { padding:18px; background:white; border:1px solid #dae4ed; border-radius:12px; margin-bottom:12px; }
+.sourcing :is(.se-grid,.se-pair,.se-fields) { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
+.sourcing .se-grid { grid-template-columns:minmax(0,2fr) minmax(0,3fr); gap:24px; }
+.sourcing .se-fields { grid-template-columns:repeat(auto-fit,minmax(185px,1fr)); align-items:end; }
+.sourcing label { display:block; font-size:13px; font-weight:600; margin:8px 0; }
+.sourcing :is(input:not([type=checkbox]),textarea) { display:block; width:100%; padding:9px; font:14px/1.35 Arial,sans-serif; color:#123047; border:1px solid #c5d4df; border-radius:7px; margin-top:4px; resize:vertical; background:white; }
+.sourcing .se-people { height:184px; overflow:auto; margin:8px 0; }
+.sourcing :is(.se-people,.se-row) label { display:flex; cursor:pointer; align-items:center; gap:6px; overflow-wrap:anywhere; }
+.sourcing .se-people label { padding:6px; margin:0; border-bottom:1px solid #e4eef5; }
+.sourcing input[type=checkbox] { width:16px; height:16px; accent-color:#2463bd; flex:none; }
+.sourcing button { display:inline-flex; align-items:center; justify-content:center; gap:6px; background:white; border:1px solid #c9d8e6; padding:9px 12px; color:#18436a; border-radius:8px; font:600 13px Arial,sans-serif; cursor:pointer; }
+.sourcing button[aria-pressed=true],.sourcing button:hover { background:#eaf3ff; color:#154c9a; border-color:#88b4ec; }
+.sourcing button.se-primary { background:#195cba; color:white; }
+.sourcing button:disabled { opacity:.5; cursor:default; }
+.sourcing .se-warning { background:#fff6de; padding:8px 12px; color:#70451e; border-radius:6px; }
+.sourcing .se-preview { overflow:auto; padding:14px 0; overflow-wrap:anywhere; }
+.sourcing .se-preview table { width:auto; min-width:0; }
+.sourcing footer span { flex:1; min-width:180px; color:#48667c; font-size:13px; }
+@media(max-width:720px){
+  .sourcing :is(.se-grid,.se-pair) { grid-template-columns:1fr; gap:4px; }
+  .sourcing :is(header,footer,.se-scroll,section) { padding:9px; }
+  .sourcing footer span { flex-basis:100%; }
+  .sourcing footer button { flex:1 0 42%; }
+}

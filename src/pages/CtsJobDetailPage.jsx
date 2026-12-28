@@ -1,3 +1,4 @@
+import SourcingEmail from "../components/SourcingEmail";
 import CandidateCompensationEditor from "../components/CandidateCompensationEditor";
 import { candidateCompensationPayload, profileRateForAssignment, perDiemValue } from "../lib/candidateCompensation";
 import useHiringModeDialog from "../components/useHiringModeDialog";
@@ -705,6 +706,7 @@ export default function CtsJobDetailPage() {
               </div>
               <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
                 <button className="btn white" type="button" onClick={() => navigate("/cts-jobs")}><ArrowLeft size={16} />Back to Jobs</button>
+                <SourcingEmail key={job.id} job={job} assigned={jobCandidates}/>
                 <button className="btn dark" type="button" onClick={openPicker}><Plus size={16} />Add Candidates</button>
               </div>
             </div>
