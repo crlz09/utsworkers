@@ -9,7 +9,7 @@ export function placementTerms(row) {
   const diem = perDiemValue(row.per_diem_snapshot);
   return {
     rate: rate ? "$" + Number(rate).toFixed(2) + "/hr" : "—",
-    perDiem: diem === "NO" ? null : diem,
+    perDiem: diem === "NO" ? "No" : diem,
   };
 }
 

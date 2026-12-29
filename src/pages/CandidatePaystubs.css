@@ -1,0 +1,32 @@
+.candidate-details-page .paystub-history .pay-btn {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:7px;
+  padding:8px 13px;
+  min-height:38px;
+  border:1px solid #d6e1ed;
+  border-radius:10px;
+  background:#fff;
+  color:#244568;
+  font:600 13px/1.25 Inter,system-ui,sans-serif;
+  box-shadow:0 1px 2px #1834510a;
+  cursor:pointer;
+  transition:background .15s,border-color .15s;
+}
+.candidate-details-page .paystub-history .pay-btn:hover:not(:disabled) {
+  background:#eef5ff;
+  border-color:#9bbded;
+}
+.candidate-details-page .paystub-history .pay-btn.primary {
+  color:#fff;
+  background:#2563df;
+  border-color:#2563df;
+}
+.candidate-details-page .paystub-history .pay-btn.primary:hover:not(:disabled) {
+  background:#174bc1;
+  border-color:#174bc1;
+}
+.candidate-details-page .paystub-history .pay-btn:focus-visible {outline:3px solid #91bcff;outline-offset:2px}
+.candidate-details-page .paystub-history .pay-btn:disabled {cursor:default;opacity:.5}
+.candidate-details-page .paystub-history .paystub-actions {display:flex;flex-wrap:wrap;gap:7px}

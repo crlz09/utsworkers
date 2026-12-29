@@ -16,8 +16,8 @@ test("CTS Jobs terms supersede profile values, including explicitly absent per d
   assert.deepEqual(candidateTerms(worker,[placement]),{rate:"$32.50/hr",perDiem:"$4.50/hr"});
   for(const per_diem_snapshot of ["NO","0",null,"$0.00"]){
     const row={...placement,per_diem_snapshot,rate_snapshot:null};
-    assert.equal(placementTerms(row).perDiem,null);
-    assert.deepEqual(candidateTerms(worker,[row]),{rate:"—",perDiem:"—"});
+    assert.equal(placementTerms(row).perDiem,"No");
+    assert.deepEqual(candidateTerms(worker,[row]),{rate:"—",perDiem:"No"});
   }
 });
 

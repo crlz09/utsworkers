@@ -5,21 +5,24 @@ import { paystubEmailStatus } from '../supabase/functions/_shared/paystub-email-
 import { PAYSTUB_CC, paystubEmail } from '../supabase/functions/_shared/paystub-email.js';
 const id=n=>`00000000-0000-4000-8000-${String(n).padStart(12,'0')}`;
 function fixture(){
- const state={user:{id:id(1)},supervisor:true,stubs:[{id:id(10),worker_id:id(20),worker_name:'Test Contractor',project_name:'Test project',period_start:'2026-10-26',period_end:'2026-11-01',is_current:true,revision:1}],workers:[{id:id(20),email:'worker@example.test'}],jobs:[],statuses:[],statusCalls:[],providerStatus:'delivered',statusFail:0,calls:[],pdfCalls:[],clock:Date.parse('2026-11-04T23:00:00Z'),fail:false};
+ const state={user:{id:id(1)},supervisor:true,stubs:[{id:id(10),worker_id:id(20),worker_name:'Test Contractor',project_name:'Test project',period_start:'2026-10-26',period_end:'2026-11-01',is_current:true,revision:1}],workers:[{id:id(20),email:'worker@example.test'}],jobs:[],resends:[],statuses:[],statusCalls:[],providerStatus:'delivered',statusFail:0,calls:[],pdfCalls:[],clock:Date.parse('2026-11-04T23:00:00Z'),fail:false};
  class Query{
   constructor(table){this.table=table;this.filters=[];}
+  order(field){this.sortKey=field;return this;}limit(n){this.maxRows=n;return this;}
   select(){return this;}eq(k,v){this.filters.push(r=>r[k]===v);return this;}in(k,vs){this.filters.push(r=>vs.includes(r[k]));return this;}
   maybeSingle(){this.singleRow=true;return this;}single(){this.singleRow=true;return this;}
   upsert(values){this.upsertValue=values;return this;}
   insert(values){this.insertValue=values;return this;}update(values){this.updateValue=values;return this;}
   then(resolve,reject){return Promise.resolve().then(()=>{
-   let rows=this.table==='admin_permissions'?[{user_id:state.user?.id,can_delete_workers:true,can_access_payroll:state.supervisor}]:this.table==='contractor_paystub_history'?state.stubs:this.table==='workers'?state.workers:this.table==='contractor_paystub_email_status'?state.statuses:state.jobs;
+   let rows=this.table==='admin_permissions'?[{user_id:state.user?.id,can_delete_workers:true,can_access_payroll:state.supervisor}]:this.table==='contractor_paystub_history'?state.stubs:this.table==='workers'?state.workers:this.table==='contractor_paystub_email_status'?state.statuses:this.table==='contractor_paystub_resends'?state.resends:state.jobs;
    if(this.upsertValue){const old=rows.find(r=>r.paystub_id===this.upsertValue.paystub_id);if(old)Object.assign(old,this.upsertValue);else rows.push({...this.upsertValue});return {data:null,error:null};}
    if(this.insertValue){
-    if(rows.some(r=>r.paystub_id===this.insertValue.paystub_id))return {data:null,error:{code:'23505'}};
+    if(rows.some(r=>r.paystub_id===this.insertValue.paystub_id&&r.attempt===this.insertValue.attempt))return {data:null,error:{code:'23505'}};
     const row={id:id(100+rows.length),state:'sending',started_at:new Date(state.clock).toISOString(),...this.insertValue};rows.push(row);return {data:row,error:null};
    }
    rows=rows.filter(r=>this.filters.every(f=>f(r)));
+   if(this.sortKey)rows.sort((a,b)=>b[this.sortKey]-a[this.sortKey]);
+   if(this.maxRows)rows=rows.slice(0,this.maxRows);
    if(this.updateValue)for(const row of rows)Object.assign(row,this.updateValue);
    return {data:this.singleRow?rows[0]||null:rows,error:null};
   }).then(resolve,reject);}
@@ -167,4 +170,63 @@ test('pending delivery continues polling until delivered, then no provider reads
    assert.equal(JSON.stringify(state.statuses[0]),saved,'Final observation is never rewritten');
  }
  assert.match(final,/delivered/);assert.equal(state.calls.length,1);
+});
+
+test('resend requires original acceptance and a separate review for every new copy',async()=>{
+ const {state,preview,request}=fixture();
+ const review=()=>request({action:'preview-resend',ids:[id(10)]});
+ const send=(action,reviewKey)=>request({action,id:id(10),reviewKey,reviewed:true});
+ assert.equal((await review()).status,409);
+ const first=await preview();
+ await send('send',first.reviewKey);
+ const original=structuredClone(state.jobs);
+ const next=(await review()).body.previews[0];
+ assert.notEqual(next.reviewKey,first.reviewKey);
+ assert.equal((await send('resend',first.reviewKey)).status,409);
+ assert.equal((await request({action:'resend',id:id(10),reviewKey:next.reviewKey})).status,409);
+ state.workers[0].email='updated@example.test';
+ assert.equal((await send('resend',next.reviewKey)).status,409);
+ const updated=(await review()).body.previews[0];
+ assert.equal((await send('resend',updated.reviewKey)).status,200);
+ assert.equal((await send('resend',updated.reviewKey)).status,409);
+ assert.equal(state.calls.length,2);
+ assert.equal(state.resends[0].email_to,'updated@example.test');
+ assert.deepEqual(state.jobs,original);
+ assert.notEqual(state.calls[0].headers['Idempotency-Key'],state.calls[1].headers['Idempotency-Key']);
+ state.stubs[0].is_current=false;
+ const replaced=(await review()).body.previews[0];
+ assert.match(replaced.blocked,/replaced/);
+ assert.equal((await send('resend',replaced.reviewKey)).status,409);
+ state.supervisor=false;
+ assert.equal((await review()).status,403);
+ assert.equal(state.calls.length,2);
+});
+
+test('unconfirmed resend reuses one immutable attempt and provider key',async()=>{
+ const {state,preview,request}=fixture();
+ const first=await preview();
+ await request({action:'send',id:id(10),reviewKey:first.reviewKey,reviewed:true});
+ const review=async()=> (await request({action:'preview-resend',ids:[id(10)]})).body.previews[0];
+ const next=await review();
+ const retry=()=>request({action:'resend',id:id(10),reviewed:true,reviewKey:next.reviewKey});
+ state.fail=true;
+ assert.equal((await retry()).status,500);
+ state.fail=false;
+ assert.equal((await review()).reviewKey,next.reviewKey);
+ assert.equal((await retry()).status,200);
+ assert.equal(state.resends.length,1);
+ assert.equal(state.calls[1].headers['Idempotency-Key'],state.calls[2].headers['Idempotency-Key']);
+ assert.equal(state.calls[1].body,state.calls[2].body);
+ assert.notEqual((await review()).reviewKey,next.reviewKey);
+});
+
+test('simultaneous resend confirmations use the same provider idempotency key',async()=>{
+ const {state,preview,request}=fixture();
+ await request({action:'send',id:id(10),reviewKey:(await preview()).reviewKey,reviewed:true});
+ const {reviewKey}=(await request({action:'preview-resend',ids:[id(10)]})).body.previews[0];
+ const send=()=>request({action:'resend',id:id(10),reviewed:true,reviewKey});
+ await Promise.all([send(),send()]);
+ assert.equal(state.resends.length,1);
+ assert.equal(state.resends[0].state,'sent');
+ assert.equal(new Set(state.calls.slice(1).map(c=>c.headers['Idempotency-Key'])).size,1);
 });

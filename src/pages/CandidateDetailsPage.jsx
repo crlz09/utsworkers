@@ -3,6 +3,7 @@ import { useAccess } from "../lib/accessContext";
 import { canAccessPayroll } from "../lib/payrollAccess";
 import { ownedPlacement, placementTerms, candidateTerms } from "../lib/candidatePlacement";
 import "./PayrollPage.css";
+import "./CandidatePaystubs.css";
 import React, { useEffect, useState } from "react";
 import { BriefcaseBusiness, CalendarDays, CheckCircle2, Copy, FileText, Link2, Loader2, Mail, MapPin, MessageCircle, Phone } from "lucide-react";
 import { useParams } from "react-router-dom";
@@ -148,7 +149,7 @@ export default function CandidateDetailsPage() {
         {jobPlacements.length ? <section className="details-section"><div className="details-section-head"><h2><BriefcaseBusiness size={18}/> Job placement</h2><span className="details-status">{jobPlacements.length} project{jobPlacements.length === 1 ? "" : "s"}</span></div><div className="details-placement-list">{jobPlacements.map((placement) => { const job = placement.job || {}; const location = [job.city, job.state].filter(Boolean).join(", "); const isPlaced = placement.candidate_status === "placed"; const owned = ownedPlacement(placement); const pay = placementTerms(placement); return <article className="details-placement-card" key={placement.id}><div><div className="details-placement-title">{job.level_type || "Unnamed CTS project"}</div><div className="details-placement-meta"><span className={`details-fee-badge ${isPlaced ? "paid" : "pending"}`}>{owned ? "Placed · Owned" : isPlaced ? "Placed" : "Sourced"}</span>{job.client_name ? <span>{job.client_name}</span> : null}{location ? <span><MapPin size={13}/>{location}</span> : null}{job.job_code ? <span>Job #{job.job_code}</span> : null}{job.start_text ? <span>Start: {job.start_text}</span> : null}</div></div><div className="details-placement-date"><span>{isPlaced ? "Placed on" : "Sourced on"}</span><strong><CalendarDays size={13}/> {formatDate(isPlaced ? placement.placed_at || placement.updated_at : placement.created_at)}</strong></div>{owned ? (
           <div className="details-placement-pay">
             <div><small>Rate</small><strong>{pay.rate}</strong></div>
-            {pay.perDiem && <div><small>Per diem</small><strong>{pay.perDiem}</strong></div>}
+            <div><small>Per diem:</small><strong>{pay.perDiem}</strong></div>
           </div>
         ) : <div className="details-placement-fee"><small>Placement fee</small><span className={`details-fee-badge ${placement.placement_fee_paid ? "paid" : "pending"}`}>{placement.placement_fee_paid ? "Paid" : "Pending"}</span>{placement.placement_fee_paid_at ? <em>Paid {formatDate(placement.placement_fee_paid_at)}</em> : null}{placement.placement_fee_invoice_number ? <em>Invoice {placement.placement_fee_invoice_number}</em> : null}</div>}</article>; })}</div></section> : null}
         {showHistory && <ContractorPaystubHistory key={workerId} workerId={workerId} employeeMode candidateMode />}
