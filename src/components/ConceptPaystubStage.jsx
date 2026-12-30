@@ -21,7 +21,6 @@ export default function ConceptPaystubStage({
   doc,
   directory,
   onWorking,
-  onGenerated,
 }) {
   const groups = useMemo(() => conceptPaystubGroups(doc), [doc]);
   const [date, setDate] = useState(() => conceptPaymentDate(doc.weekEnding)),
@@ -156,7 +155,6 @@ export default function ConceptPaystubStage({
       setNotice(
         `${saved.length} paystubs finales disponibles. Los existentes que coinciden se reutilizaron; no se duplicaron pagos ni documentos.`,
       );
-      await onGenerated();
     });
   const zip = () =>
     run(async () => {

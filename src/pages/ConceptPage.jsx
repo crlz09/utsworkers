@@ -33,7 +33,6 @@ import {
   discardConceptPayroll,
   loadConceptDirectory,
   loadConceptPayroll,
-  payrollAudit,
   rememberAlias,
   rememberConfirmedAliases,
   rememberGustoLink,
@@ -374,7 +373,6 @@ export default function ConceptPage() {
   const [view, setView] = useState("payroll"),
     [step, setStep] = useState(1);
   const [selected, setSelected] = useState(null),
-    [audit, setAudit] = useState([]),
     [busy, setBusy] = useState(false);
   const queue = useRef(Promise.resolve()),
     versions = useRef(new Map()),
@@ -618,7 +616,6 @@ export default function ConceptPage() {
     setStep(conceptOpeningStep(next));
     setSelected(null);
     setSaveState("Saved");
-    setAudit(await payrollAudit(id));
   }
   async function cancelWorkspace() {
     const active = current.current;
@@ -654,7 +651,6 @@ export default function ConceptPage() {
     setTemplate([]);
     gustoFile.current = null;
     setSelected(null);
-    setAudit([]);
     blocked.current = false;
     setSaveState("No draft selected");
     setNotice(
@@ -681,7 +677,6 @@ export default function ConceptPage() {
     setDoc(record);
     setStep(1);
     setSaveState("Saved");
-    setAudit([]);
   }
   async function importCts(file) {
     if (!file || !doc || locked) return;
@@ -791,7 +786,6 @@ export default function ConceptPage() {
     setDoc(next);
     if (status === "Approved") setStep(4);
     setSaveState("Saved");
-    setAudit(await payrollAudit(doc.id));
   }
   async function exportGusto() {
     if (!gustoFile.current)
@@ -808,7 +802,6 @@ export default function ConceptPage() {
       "CSV de Gusto generado. Continúa a la etapa 4 para preparar los paystubs.",
     );
     downloadFile(result.csv, `concept-gusto-${doc.weekEnding}.csv`);
-    setAudit(await payrollAudit(doc.id));
   }
   async function permanentDefault(scope) {
     const terms = Object.fromEntries(
@@ -842,7 +835,6 @@ export default function ConceptPage() {
     current.current = null;
     setDoc(null);
     setSelected(null);
-    setAudit([]);
     setStep(1);
     setView("payroll");
     setWeek(currentWeekEnding());
@@ -1195,7 +1187,6 @@ export default function ConceptPage() {
                   doc={doc}
                   directory={directory}
                   onWorking={setBusy}
-                  onGenerated={async () => setAudit(await payrollAudit(doc.id))}
                 />
               )}
               {step === 5 && doc.status === "Exported" && (
@@ -1259,36 +1250,6 @@ export default function ConceptPage() {
               </p>
             )}
           </div>
-          {doc && (
-            <details>
-              <summary>
-                Auditoría de {doc.weekEnding} · {audit.length} eventos
-              </summary>
-              <button
-                disabled={busy}
-                onClick={() =>
-                  run(async () => setAudit(await payrollAudit(doc.id)))
-                }
-              >
-                Actualizar auditoría
-              </button>
-              {audit.map((a) => (
-                <details key={a.id}>
-                  <summary>
-                    {new Date(a.created_at).toLocaleString()} · {a.action}
-                  </summary>
-                  <p>{a.reason}</p>
-                  <pre>
-                    {JSON.stringify(
-                      { before: a.old_value, after: a.new_value },
-                      null,
-                      2,
-                    )}
-                  </pre>
-                </details>
-              ))}
-            </details>
-          )}
         </section>
       )}
       {activeRow && view === "payroll" && (
