@@ -27,7 +27,8 @@ const experienceDistribution = (worker) => {
 
 export const BIO_FIELDS = [
   ["name", "Name"], ["location", "Location"], ["trade", "Trade"], ["level", "Level"],
-  ["languages", "Language(s)"], ["dob", "DOB", "date"],
+  ["languages", "Language(s)"], ["englishLevel", "English Level (%)", "number", 100, 1],
+  ["dob", "DOB", "date"],
   ["totalExperience", "Total experience in trade (years)", "number"],
   ["experienceMonths", "Additional months (0–11)", "number", 11],
   ["commercialExperience", "Commercial experience (%)", "number", 100],
@@ -78,6 +79,8 @@ export function createInitialCtsBio(worker) {
     level: worker.trade_level || "",
     dob: worker.date_of_birth?.slice(0, 10) || "",
     dateAvailable: "ASAP",
+    observations: "",
+    englishLevel: "",
     serviceFee: "",
     totalExperience: worker.total_experience_years == null ? "" : String(Math.floor(months / 12)),
     experienceMonths: String(months % 12),
@@ -96,6 +99,13 @@ export function editableCtsBio(worker, saved) {
   const initial = createInitialCtsBio(worker);
   const bio = { ...initial, ...saved };
   bio.dateAvailable ||= "ASAP";
+  // Older Bios kept the percentage inline. Avoid printing two conflicting levels.
+  const inline = bio.languages?.match(/\b(?:English|Inglés|Ingles)\s+(\d+)\s*%/i);
+  const profile = worker.worker_languages?.find(item => /^(English|Inglés|Ingles)$/i.test(item.language_name?.trim()));
+  const level = Number(inline?.[1] ?? profile?.proficiency_percent);
+  if (!bio.englishLevel && Number.isInteger(level) && level >= 1 && level <= 100)
+    bio.englishLevel = String(level);
+  if (inline) bio.languages = bio.languages.replace(inline[0], inline[0].split(/\s/)[0]);
   bio.serviceFee = hourlyFee(bio.serviceFee);
   if (saved?.projects && saved.templateVersion !== 3) {
     const previous = [...(worker.worker_projects || [])]
@@ -117,10 +127,12 @@ export function editableCtsBio(worker, saved) {
 
 export function validateCtsBio(bio) {
   if (!bio?.name?.trim()) return "Candidate name is required.";
-  for (const [field, label, type, max] of BIO_FIELDS) {
+  for (const [field, label, type, max, min = 0] of BIO_FIELDS) {
     const value = String(bio[field] ?? "").trim();
+    if (field === "englishLevel" && !/^(?:[1-9]\d?|100)$/.test(value))
+      return "Enter English Level as a whole percentage from 1 to 100.";
     if (!value) return "Complete " + label + ".";
-    if (type === "number" && (!Number.isInteger(Number(value)) || Number(value) < 0 || Number(value) > max))
+    if (type === "number" && (!Number.isInteger(Number(value)) || Number(value) < min || Number(value) > max))
       return "Check " + label + ".";
     if (type === "date" && (!/^\d{4}-\d{2}-\d{2}$/.test(value) || !Number.isFinite(Date.parse(value)) || new Date(value).toISOString().slice(0,10) !== value))
       return "Check " + label + ".";
@@ -171,7 +183,17 @@ function fillServiceForm(xml, bio) {
     if ([14,20,26,32,33].includes(i)) paragraph = paragraph.replace("<w:pPr>", "<w:pPr><w:keepNext/>");
     if (fields.has(i)) {
       const space = i === 2 || i === 4 ? "" : " ";
-      return paragraph.replace("</w:p>", () => valueRun(space + xmlText(fields.get(i))) + "</w:p>");
+      const filled = paragraph.replace("</w:p>", () => valueRun(space + xmlText(fields.get(i))) + "</w:p>");
+      if (i !== 5 && i !== 34) return filled;
+      const observations = String(bio.observations ?? "").trim();
+      if (i === 34 && !observations) return filled;
+      const extra = paragraph.replace(/ w14:(paraId|textId)="[^"]*"/g, "");
+      if (i === 5) return filled + extra.replace("Language(s):", "English Level:")
+        .replace("</w:p>", () => valueRun(" " + Number(bio.englishLevel) + "%") + "</w:p>");
+      const lines = observations.split(/\r\n?|\n/).map(line => valueRun(xmlText(line))).join("<w:r><w:br/></w:r>");
+      return filled + extra.replace("Date Available:", "Observations:")
+        .replace('<w:spacing w:after="0"/>', '<w:spacing w:before="160" w:after="0"/>')
+        .replace("</w:p>", () => "<w:r><w:br/></w:r>" + lines + "</w:p>");
     }
     if (i === 8) return paragraph
       .replace("   Years", () => "  " + xmlText(bio.totalExperience) + " Years")

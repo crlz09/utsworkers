@@ -12,7 +12,7 @@ const worker = {
   commercial_experience_years: 3, industrial_experience_years: 1, residential_experience_years: 1,
   worker_certifications: ["OSHA 30","First Aid"].map(name => ({certifications:{name}})),
 };
-const bio = { ...editableCtsBio(worker), level:"Journeyman", serviceFee:"$4/hr", localTraveler:"Local",
+const bio = { ...editableCtsBio(worker), level:"Journeyman", englishLevel:"75", serviceFee:"$4/hr", localTraveler:"Local",
   projects:"One\nTwo\nThree\nFour\nFive & Six", strengths:"Wiring\nTesting", notes:"Private note" };
 
 test("preserve the CTS Word package and fill every section, including long lists", async () => {
@@ -74,4 +74,19 @@ test("large profiles keep every project, strength and certification in order",as
     }
   }
   assert.ok(xml.indexOf("ASAP")>last);
+});
+
+test("English is a whole percentage and public observations follow availability", async () => {
+  for (const englishLevel of ["",0,-1,101,7.5,"1e1"]) assert.match(validateCtsBio({...bio,englishLevel}), /English Level/);
+  for (const englishLevel of [1,100]) assert.equal(validateCtsBio({...bio,englishLevel}),"");
+  const profile = {...worker,worker_languages:[{language_name:"English", proficiency_percent:65}]};
+  assert.equal(editableCtsBio(profile).englishLevel,"65");
+  const saved = editableCtsBio(profile,{...bio,languages:"Spanish, English 65%",observations:"Ready & available\nBring <tools>"});
+  assert.equal(saved.englishLevel,"75");
+  const zip = await JSZip.loadAsync(await (await buildCtsBioBlob(saved,source)).arrayBuffer());
+  const xml = await zip.file("word/document.xml").async("string");
+  const plain = xml.replace(/<[^>]+>/g,"");
+  assert.match(plain,/Spanish, English.*English Level: 75%.*DOB:.*Date Available: ASAP.*Observations:Ready &amp; availableBring &lt;tools&gt;/);
+  assert.doesNotMatch(plain,/65%|Private note/);
+  assert.match(xml,/Ready &amp; available.*<w:br\/>.*Bring &lt;tools&gt;/);
 });

@@ -148,7 +148,7 @@ export default function CandidateBioPage() {
           ) : (
             <div className="candidate-bio-form">
               <div className="candidate-bio-grid">
-                {BIO_FIELDS.map(([field, label, type = "text", max]) => <label className="candidate-bio-field" key={field}><span>{label}</span><input className="candidate-bio-input" type={type} min={type === "number" ? 0 : undefined} max={max} value={bio[field] ?? ""} onChange={(event) => update(field, event.target.value)} onBlur={autoSave} /></label>)}
+                {BIO_FIELDS.map(([field, label, type = "text", max, min = 0]) => <label className="candidate-bio-field" key={field}><span>{label}</span><input className="candidate-bio-input" type={type} min={type === "number" ? min : undefined} max={max} value={bio[field] ?? ""} onChange={(event) => update(field, event.target.value)} onBlur={autoSave} /></label>)}
                 <BioCompensationFields bio={bio} update={update} onBlur={autoSave} />
               </div>
               <div className="candidate-bio-distribution" style={{ background: percentageTotal === 100 ? "#ecfdf3" : "#fff7ed", border: `1px solid ${percentageTotal === 100 ? "#bbf7d0" : "#fed7aa"}`, color: percentageTotal === 100 ? "#166534" : "#9a3412" }}>Experience distribution: {percentageTotal}% {percentageTotal === 100 ? "✓" : "— must total 100%"}</div>
@@ -168,7 +168,7 @@ export default function CandidateBioPage() {
             </div>
             <div className="candidate-bio-form">
               <div className="candidate-bio-grid">
-                {BIO_FIELDS.map(([field, label, type = "text", max]) => <label className="candidate-bio-field" key={field}><span>{label}</span><input className="candidate-bio-input" type={type} min={type === "number" ? 0 : undefined} max={max} value={bio[field] ?? ""} onChange={(event) => update(field, event.target.value)} /></label>)}
+                {BIO_FIELDS.map(([field, label, type = "text", max, min = 0]) => <label className="candidate-bio-field" key={field}><span>{label}</span><input className="candidate-bio-input" type={type} min={type === "number" ? min : undefined} max={max} value={bio[field] ?? ""} onChange={(event) => update(field, event.target.value)} /></label>)}
                 <BioCompensationFields bio={bio} update={update} />
               </div>
               <div className="candidate-bio-distribution" style={{ background: percentageTotal === 100 ? "#ecfdf3" : "#fff7ed", border: `1px solid ${percentageTotal === 100 ? "#bbf7d0" : "#fed7aa"}`, color: percentageTotal === 100 ? "#166534" : "#9a3412" }}>Experience distribution: {percentageTotal}% {percentageTotal === 100 ? "✓" : "— must total 100%"}</div>

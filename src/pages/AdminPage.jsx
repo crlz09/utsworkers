@@ -1236,11 +1236,11 @@ function CtsBioModal({ worker, onClose, onSaved }) {
         </div>
 
         <div className="filters-grid" style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 13 }}>
-          {BIO_FIELDS.map(([fieldName, label, type = "text", max]) => (
+          {BIO_FIELDS.map(([fieldName, label, type = "text", max, min = 0]) => (
             <Field key={fieldName} label={label}>
               <input
                 type={type}
-                min={type === "number" ? 0 : undefined}
+                min={type === "number" ? min : undefined}
                 max={max}
                 value={bio[fieldName]}
                 onChange={(event) => update(fieldName, event.target.value)}

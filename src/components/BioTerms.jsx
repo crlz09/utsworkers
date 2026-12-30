@@ -22,5 +22,10 @@ export default function BioTerms({ bio, update, onBlur, inputStyle }) {
       {bio.dateAvailable !== "ASAP" && <input {...input} type="date" required aria-label="Availability date"
         value={bio.dateAvailable} onChange={event => update("dateAvailable", event.target.value)} />}
     </div>
+    <label className="candidate-bio-field" style={{display:"grid", gap:6, gridColumn:"1 / -1"}}>
+      <span>Observations (included in the CTS document)</span>
+      <textarea {...input} rows={4} value={bio.observations ?? ""}
+        onChange={event => update("observations", event.target.value)} />
+    </label>
   </>;
 }
