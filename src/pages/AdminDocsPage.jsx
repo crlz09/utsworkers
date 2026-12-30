@@ -149,7 +149,7 @@ export default function AdminDocsPage() {
                 type="search"
                 aria-label="Search documents"
                 maxLength={250}
-                placeholder="Candidate, email, file name or document type…"
+                title="Candidate, email, file name or document type" placeholder="Search documents…"
                 value={query}
                 onChange={(event) => updateFilter("q", event.target.value)}
               />

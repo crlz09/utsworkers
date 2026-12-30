@@ -1,3 +1,4 @@
+import { reviewLine } from "../lib/conceptReconciliation";
 import { useState } from "react";
 import { CheckCircle2, Upload } from "lucide-react";
 import { productCents, summary } from "../lib/conceptEngine";
@@ -114,9 +115,10 @@ export default function ConceptCtsStage({
               </thead>
               <tbody>
                 {doc.rows.map((r) => (
-                  <tr key={r.id}>
+                  <tr key={r.id} data-review={reviewLine(r).length > 0 || (r.paymentIncluded !== false && !r.workerId)}>
                     <td>
                       <strong>{r.sourceName}</strong>
+                      {reviewLine(r).map(reason=><small className="review-label" key={reason}>{reason}</small>)}
                       {r.paymentIncluded === false && (
                         <small>Solo facturación · excluido del pago</small>
                       )}

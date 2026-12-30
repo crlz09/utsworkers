@@ -1081,7 +1081,7 @@ function SearchToolbar({
           className="input"
           value={search}
           onChange={(event) => setSearch(event.target.value)}
-          placeholder="Search candidate, phone, email, project, city, code or date..."
+          aria-label="Search candidate, phone, email, project, city, code or date" placeholder="Search candidates or projects…"
           style={{ paddingLeft: 42, paddingRight: search ? 44 : 14 }}
         />
         {search ? (

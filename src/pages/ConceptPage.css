@@ -584,9 +584,10 @@
   align-items: center;
   gap: 8px !important;
   flex: 1;
-  min-width: 220px;
+  min-width: min(220px, 100%);
 }
 .concept-search input {
+  min-width: 0;
   width: 100%;
 }
 .concept-paystub-settings,
@@ -758,3 +759,67 @@
 .concept-paid form {display:flex;gap:12px;flex-wrap:wrap;align-items:end;margin-top:12px}
 .concept-paid form label {display:grid;gap:6px;flex:1 1 220px;min-width:0}
 .concept-paid form :is(input,select) {min-width:0;width:100%}
+
+/* Size the summary against the available workspace, including the open rail. */
+.concept-payroll-section { container: payroll-summary / inline-size; }
+.concept-payroll-metrics {
+  margin-top: 16px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.concept-payroll-metrics > div {
+  flex: 1 1 142px;
+  padding: 12px;
+  min-width: 0;
+  grid-template-rows: 1fr auto;
+  overflow-wrap: anywhere;
+}
+.concept-payroll-metrics .concept-total-hours { background: #e6f3fa; }
+.concept-total-hours :is(small, strong) { color: #145d84; }
+.concept-page .concept-filters > input[aria-label="Buscar en nómina"] {
+  flex: 1 1 300px;
+  min-width: 0;
+  max-width: 400px;
+}
+.concept-page .concept-filters { margin-top: 16px; }
+.concept-section-title > *, .concept-actions > *, .concept-toolbar > * {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+@container payroll-summary (min-width: 601px) and (max-width: 1054px) {
+  .concept-payroll-metrics > div { flex-basis: calc(25% - 8px); }
+}
+@container payroll-summary (max-width: 600px) {
+  .concept-payroll-metrics > div { flex-basis: calc(50% - 5px); padding: 10px; }
+  .concept-payroll-metrics strong { font-size: clamp(14px, 5.5cqi, 19px); }
+  .concept-page .concept-filters > input[aria-label="Buscar en nómina"] { flex-basis: 100%; max-width: none; }
+}
+
+.reconcile-panel { background:#f4f8fb; border:1px solid #cee0eb; border-radius:12px; padding:14px; margin:14px 0; min-width:0; max-width:100%; box-sizing:border-box; }
+.reconcile-panel summary { cursor:pointer; font-weight:750; line-height:1.5; }
+.reconcile-panel p { font-size:14px; line-height:1.5; }
+.concept-table-scroll tr[data-review=true], .concept-table-scroll tr[data-review=true] > td { background-color:#fff2df !important; }
+.concept-table-scroll tr[data-review=true] > td:first-child { box-shadow:inset 4px 0 #ea8b26; }
+.concept-table-scroll .review-label, .concept-table-scroll .reconcile-detail { display:block; max-width:290px; white-space:normal; overflow-wrap:anywhere; line-height:1.45; }
+.concept-table-scroll .review-label { color:#903e08; font-weight:650; margin-top:5px; }
+.concept-table-scroll td.reconcile-detail { display:table-cell; min-width:200px; }
+.reconcile-panel .concept-table-scroll td:first-child button { white-space: normal; overflow-wrap:anywhere; max-width:100%; }
+.reconcile-panel .concept-table-scroll td:first-child small { max-width:100%; white-space:normal; overflow-wrap:anywhere; }
+@media (max-width:1366px) {
+  .concept-payroll-table tr[data-review=true] { border-left:4px solid #ea8b26; }
+  .concept-payroll-table tr[data-review=true] > td:first-child { box-shadow:none; }
+}
+@media (max-width:640px) {
+    .reconcile-panel .concept-table-scroll { border:0; max-height:65dvh; }
+  .reconcile-panel :is(table,tbody) { display:block; white-space:normal; }
+  .reconcile-panel thead { position:absolute; height:1px; width:1px; clip-path:inset(50%); overflow:hidden; }
+  .reconcile-panel tr { display:block; background:white; margin-bottom:10px; border:1px solid #dbe6ed; border-radius:10px; overflow:hidden; }
+  .reconcile-panel .concept-table-scroll tr td { display:flex; flex-wrap:wrap; justify-content:space-between; gap:6px; min-width:0; max-width:none; position:static; overflow-wrap:anywhere; }
+  .reconcile-panel td[data-label]::before { content:attr(data-label); font-weight:650; color:#475d70; }
+  .reconcile-panel td:first-child { flex-direction:column; }
+}
+.reconcile-panel .reconcile-formula { max-width:220px; white-space:normal; line-height:1.5; }
+.reconcile-formula summary { white-space:nowrap; color:#155e75; }
+.reconcile-panel, .reconcile-panel .concept-table-scroll, .concept-payroll-table tr { scroll-margin-top:calc(var(--uts-content-header-offset,0px) + 12px); }

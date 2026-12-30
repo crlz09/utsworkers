@@ -1,0 +1,71 @@
+dialog.ops-lookup {
+  width: min(620px, 94vw);
+  max-height: 84dvh;
+  padding: 0;
+  box-sizing: border-box;
+  border: 0;
+  border-radius: 16px;
+  color: #182b44;
+  background: white;
+  box-shadow: 0 24px 70px #122d4930;
+}
+.ops-lookup::backdrop {
+  background: #0f203b80;
+}
+.ops-lookup > header {
+  display: flex;
+  align-items: center;
+  padding: 10px 16px;
+  gap: 12px;
+  border-bottom: 1px solid #dde5ef;
+}
+.ops-lookup > header input {
+  min-width: 0;
+  flex: 1;
+  font-size: 16px;
+  padding: 10px;
+  border: 0;
+  background: white;
+  color: #182b44;
+}
+.ops-lookup > header button,
+.ops-results :is(a, button) {
+  background: white;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+  display: grid;
+  min-height: 44px;
+  align-items: center;
+}
+.ops-results {
+  overflow: auto;
+  max-height: 60dvh;
+  padding: 10px 16px;
+  overscroll-behavior: contain;
+}
+.ops-results h3 {
+  color: #506582;
+  font-size: 13px;
+  margin: 14px 8px 6px;
+}
+.ops-results :is(a, button) {
+  width: 100%;
+  box-sizing: border-box;
+  border-radius: 9px;
+  padding: 10px;
+  text-align: left;
+  font: inherit;
+  text-decoration: none;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+.ops-results :is(a, button):is(:hover, :focus-visible) {
+  background: #edf4ff;
+}
+.ops-results small {
+  color: #506582;
+}
+.uts-ops-mobile-strip .ops-find {
+  margin-left: auto;
+}

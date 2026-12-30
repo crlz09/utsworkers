@@ -1,6 +1,6 @@
 import "./HoursBillingTablet.css";
 import { hiringTerms, invoiceHourlyRate } from "../lib/hiringModes";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Download, FileText, Loader2, Plus, Printer, RefreshCw, Search, Trash2, X } from "lucide-react";
 import GoToTopButton from "../components/GoToTopButton";
@@ -1866,6 +1866,19 @@ export default function InvoicePage() {
     loadInvoiceIntoView(data, readOnly);
     return data;
   };
+
+  const requestedInvoice = new URLSearchParams(useLocation().search).get("invoice");
+  const openSearchResult = React.useEffectEvent((invoice) => loadInvoiceIntoView(invoice, true));
+  useEffect(() => {
+    if (!requestedInvoice) return;
+    let active = true;
+    supabase.from("invoices").select("*, invoice_line_items(*)").eq("id", requestedInvoice).maybeSingle().then(({data,error})=>{
+      if (!active) return;
+      if (error || !data) setFeedback({error:"Invoice unavailable",success:""});
+      else openSearchResult(data);
+    });
+    return () => {active=false};
+  }, [requestedInvoice]);
 
   const finalizeInvoice = async () => {
     const invoiceId = await saveInvoice("finalized");

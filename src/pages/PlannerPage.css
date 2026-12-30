@@ -995,7 +995,7 @@
 
 @media (max-width: 800px) {
   .planner-page {
-    padding-top: 72px;
+    padding-top: 12px;
   }
 }
 
@@ -1037,4 +1037,15 @@
   .planner-calendar-heading h2 { font-size: 18px; }
   .planner-tools > select { max-width: 145px; min-width: 0; }
   .planner-search { flex-basis: 100%; }
+}
+
+.planner-day-label { display: none; }
+@media (max-width: 740px) {
+  .planner-calendar-grid { grid-template-columns: minmax(0,1fr); min-width: 0; }
+  .planner-weekday { display: none; }
+  .planner-day { min-height: 0; padding: 4px 12px; border-right: 0; }
+  .planner-day-label { display: inline; }
+  .planner-day-heading { margin: 0; }
+  .planner-day-heading button { width: 44px; height: 44px; }
+  .planner-calendar .planner-calendar-event { min-height: 44px; font-size: 14px; }
 }

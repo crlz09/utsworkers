@@ -52,3 +52,9 @@ test('legacy excluded duplicate is resolved without requiring an override',()=>{
   assert.deepEqual(validateLine(doc.rows[1],doc.rows),[]);
 });
 export {row,draft};
+
+test('Total Horas counts included REG, OT and DT once, regardless of pay multipliers',()=>{
+  const rows=[row({regular:36}),row({regular:34.5,paymentIncluded:false}),
+    row({regular:10.25,overtime:2.75,doubleTime:3})];
+  assert.equal(summary(rows).physicalHours,52);
+});

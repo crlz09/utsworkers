@@ -96,7 +96,7 @@ function PageStyles() {
     .activity-subtitle { margin: 0; color: #64748b; line-height: 1.55; }
     .activity-security { display: inline-flex; align-items: center; gap: 7px; color: #166534; background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 999px; padding: 8px 11px; font-size: 12px; font-weight: 800; white-space: nowrap; }
     .activity-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
-    .activity-metric { min-width: 0; padding: 17px; background: #fff; border: 1px solid #dbe4f0; border-radius: 17px; display: flex; align-items: center; gap: 12px; }
+    .activity-metric { min-width: 0; overflow-wrap: anywhere; padding: 17px; background: #fff; border: 1px solid #dbe4f0; border-radius: 17px; display: flex; align-items: center; gap: 12px; }
     .activity-metric-icon { width: 38px; height: 38px; border-radius: 11px; display: grid; place-items: center; color: #2563eb; background: #eff6ff; flex: 0 0 auto; }
     .activity-metric span { display: block; color: #64748b; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; }
     .activity-metric strong { display: block; margin-top: 3px; font-size: 23px; }
@@ -125,6 +125,7 @@ function PageStyles() {
     .activity-empty { padding: 54px 18px; text-align: center; color: #64748b; }
     .activity-error { padding: 14px 16px; border: 1px solid #fecaca; border-radius: 12px; background: #fef2f2; color: #b91c1c; font-weight: 750; }
     @media (max-width: 1050px) { .activity-metrics { grid-template-columns: repeat(2, 1fr); } .activity-filters { grid-template-columns: 1fr 1fr; } }
+    @media (max-width: 420px) { .activity-metric { flex-direction: column; align-items: flex-start; padding: 12px; } }
     @media (max-width: 620px) { .activity-page { padding: 18px 12px; } .activity-hero { padding: 20px; flex-direction: column; } .activity-metrics { grid-template-columns: 1fr 1fr; } .activity-filters { grid-template-columns: 1fr; } .activity-event { grid-template-columns: 40px minmax(0, 1fr); } .activity-event-link { grid-column: 2; justify-self: start; } }
   `}</style>;
 }
@@ -226,7 +227,7 @@ export default function ActivityLogPage() {
 
           <section className="activity-panel">
             <div className="activity-filters">
-              <label className="activity-search"><Search size={17} /><input className="activity-control" value={filters.search} onChange={(event) => setFilters((current) => ({ ...current, search: event.target.value }))} placeholder="Search recruiter, candidate, project or action..." /></label>
+              <label className="activity-search"><Search size={17} /><input className="activity-control" value={filters.search} onChange={(event) => setFilters((current) => ({ ...current, search: event.target.value }))} aria-label="Search recruiter, candidate, project or action" placeholder="Search activity…" /></label>
               <select className="activity-control" value={filters.actor} onChange={(event) => setFilters((current) => ({ ...current, actor: event.target.value }))}><option value="">All recruiters</option>{actorOptions.map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select>
               <select className="activity-control" value={filters.entity} onChange={(event) => setFilters((current) => ({ ...current, entity: event.target.value }))}><option value="">All activity</option>{Object.entries(ENTITY_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
               <input className="activity-control" type="date" value={filters.date} onChange={(event) => setFilters((current) => ({ ...current, date: event.target.value }))} aria-label="Filter by date" />

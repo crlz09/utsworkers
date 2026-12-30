@@ -16,3 +16,11 @@
 .cts-monthly-grid dt { color: #5b7281; font-size: 12px; }
 .cts-monthly-grid dd { margin: 5px 0; font-size: 20px; font-weight: 650; }
 @media(max-width:1000px){.cts-monthly-page{padding:16px}.cts-monthly-grid{grid-template-columns:minmax(0,1fr)}.cts-monthly-toolbar>*{max-width:100%}.cts-monthly-page input,.cts-monthly-page select{font-size:16px}}
+
+.cts-monthly-toolbar label { min-width: 0; max-width: 100%; grid-template-columns: minmax(0,1fr); }
+.cts-monthly-toolbar input { min-width: 0; max-width: 100%; box-sizing: border-box; }
+.cts-monthly-upload input[type=file] { width: 100%; text-overflow: ellipsis; }
+@media (max-width: 640px) {
+  .cts-monthly-toolbar h2 { margin: 0; }
+  .cts-monthly-toolbar input[aria-label="Buscar horas Sourcing"] { width: 100%; }
+}

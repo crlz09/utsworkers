@@ -282,7 +282,7 @@ export default function ConceptPaystubStage({
                 (a) => a.worker_id === g.workerId && a.payment_type === "1099",
               );
               return (
-                <tr key={g.workerId} className={expanded.has(g.workerId) ? "is-expanded" : ""}>
+                <tr data-review={missing.includes(g)} key={g.workerId} className={expanded.has(g.workerId) ? "is-expanded" : ""}>
                   <td className="concept-paystub-person">
                     <strong>
                       {directory.workers.find((w) => w.id === g.workerId)

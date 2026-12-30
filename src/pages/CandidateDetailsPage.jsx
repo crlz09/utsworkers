@@ -1,3 +1,4 @@
+import CandidateHistory from "../components/CandidateHistory";
 import ContractorPaystubHistory from "../components/ContractorPaystubHistory";
 import { useAccess } from "../lib/accessContext";
 import { canAccessPayroll } from "../lib/payrollAccess";
@@ -38,6 +39,7 @@ export default function CandidateDetailsPage() {
   const [saving, setSaving] = useState("");
   const [feedback, setFeedback] = useState("");
   const [notes, setNotes] = useState([]);
+  const [channel, setChannel] = useState("");
   const [noteDraft, setNoteDraft] = useState("");
   const [jobPlacements, setJobPlacements] = useState([]);
 
@@ -92,7 +94,7 @@ export default function CandidateDetailsPage() {
 
   const changeStatus = (status) => updateWorker({ status, status_updated_at: new Date().toISOString() }, "workflow");
   const saveNotes = async () => {
-    const note = noteDraft.trim();
+    const note = noteDraft.trim() && (channel ? "[" + channel + "] " : "") + noteDraft.trim();
     if (!canEdit || saving || !note) return;
     setSaving("notes"); setFeedback("");
     const { data, error } = await supabase.from("worker_recruiter_notes").insert({ worker_id: workerId, note }).select("id,worker_id,note,created_by,created_at").single();
@@ -100,6 +102,7 @@ export default function CandidateDetailsPage() {
     else {
       setNotes((current) => [data, ...current]);
       setNoteDraft("");
+      setChannel("");
       setWorker((current) => ({ ...current, recruiter_notes: data.note, recruiter_notes_updated_at: data.created_at }));
       setFeedback("Note added.");
     }
@@ -138,6 +141,17 @@ export default function CandidateDetailsPage() {
       .details-placement-pay strong{font-size:15px;color:#155e75}
       .candidate-details-page .paystub-history{min-width:0;max-width:100%;margin:0}
       @media(max-width:950px){.details-placement-pay{grid-column:1/-1}}
+      .candidate-details-card, .details-contact, .details-section {
+        min-width: 0; grid-template-columns: minmax(0,1fr); overflow-wrap: anywhere;
+      }
+      .details-overview > *, .details-contact-line > span, .details-field, .details-field :is(input,select,textarea) { min-width: 0; max-width: 100%; }
+      .details-contact-line svg { flex: none; }
+      .details-contact-actions { flex-wrap: wrap; }
+      @media(max-width:1100px) {
+        .details-experience { grid-template-columns: repeat(2,minmax(0,1fr)); }
+        .details-icon { width: 44px; height: 44px; }
+      }
+      @media(max-width:950px) { .details-overview { grid-template-columns: minmax(0,1fr); } }
     `}</style>
     <CandidateWorkspaceTabs />
     <main className="candidate-details-shell">
@@ -152,9 +166,13 @@ export default function CandidateDetailsPage() {
             <div><small>Per diem:</small><strong>{pay.perDiem}</strong></div>
           </div>
         ) : <div className="details-placement-fee"><small>Placement fee</small><span className={`details-fee-badge ${placement.placement_fee_paid ? "paid" : "pending"}`}>{placement.placement_fee_paid ? "Paid" : "Pending"}</span>{placement.placement_fee_paid_at ? <em>Paid {formatDate(placement.placement_fee_paid_at)}</em> : null}{placement.placement_fee_invoice_number ? <em>Invoice {placement.placement_fee_invoice_number}</em> : null}</div>}</article>; })}</div></section> : null}
+        <CandidateHistory key={workerId} workerId={workerId} notes={notes} payroll={canAccessPayroll(access)} supervisor={!!access?.permissions?.can_delete_workers}/>
         {showHistory && <ContractorPaystubHistory key={workerId} workerId={workerId} employeeMode candidateMode />}
         <section className="details-section"><div className="details-section-head"><h2>Workflow</h2><span className="details-status">{statusLabel}</span></div><div className="details-fields"><div className="details-field"><label htmlFor="details-recruiter">Recruiter</label><select id="details-recruiter" value={worker.recruiter_user_id || ""} disabled={!canEdit || !!saving} onChange={(event) => updateWorker({ recruiter_user_id: event.target.value || null }, "workflow")}><option value="">Unassigned</option>{recruiters.map((recruiter) => <option value={recruiter.user_id} key={recruiter.user_id}>{recruiter.full_name || recruiter.email}</option>)}</select></div><div className="details-field"><label htmlFor="details-status">Status</label><select id="details-status" value={worker.status || "completed"} disabled={!canEdit || !!saving} onChange={(event) => changeStatus(event.target.value)}>{STATUS_OPTIONS.map(([value,label]) => <option key={value} value={value}>{label}</option>)}</select></div></div><div className="details-vetting"><div className="details-vetting-copy"><strong><CheckCircle2 size={17}/> Candidate vetting</strong><span>{worker.vetting_completed_at ? `Completed ${formatDate(worker.vetting_completed_at)}` : notes.length ? "Interview notes are ready. Complete vetting to notify Andrea and the admins." : "Add an interview note before completing vetting."}</span></div>{worker.vetting_completed_at ? <span className="details-status complete">Vetting Completed</span> : <button className="details-vetting-button" type="button" disabled={!canEdit || !!saving || !notes.length} onClick={completeVetting}><CheckCircle2 size={16}/>{saving === "vetting" ? "Completing..." : "Vetting Completed"}</button>}</div></section>
-        <section className="details-section"><div className="details-section-head"><h2><FileText size={17}/> Recruiter / Admin Notes</h2><span className="details-status">{notes.length} note{notes.length === 1 ? "" : "s"}</span></div><div className="details-notes-composer"><textarea className="details-notes" value={noteDraft} onChange={(event) => setNoteDraft(event.target.value)} disabled={!canEdit} placeholder="Add a new dated note about communication, availability, preferences, pay expectations, travel flexibility, etc."/><button className="details-save" type="button" disabled={!canEdit || !!saving || !noteDraft.trim()} onClick={saveNotes}>{saving === "notes" ? "Adding..." : "Add Note"}</button></div>{notes.length ? <div className="details-notes-list">{notes.map((note) => <article className="details-note-card" key={note.id}><div className="details-note-meta"><span className="details-note-author">{getNoteAuthor(note)}</span><time dateTime={note.created_at}>{formatDate(note.created_at)}</time></div><p className="details-note-copy">{note.note}</p></article>)}</div> : <div className="details-notes-empty">No recruiter or admin notes yet.</div>}</section>
+        <section className="details-section"><div className="details-section-head"><h2><FileText size={17}/> Recruiter / Admin Notes</h2><span className="details-status">{notes.length} note{notes.length === 1 ? "" : "s"}</span></div><select className="contact-channel" aria-label="Contact type" value={channel} disabled={!canEdit||!!saving} onChange={e=>setChannel(e.target.value)}>
+          <option value="">General note</option>
+          {["Call","Email","SMS","WhatsApp","Meeting"].map(c=><option key={c}>{c}</option>)}
+        </select><div className="details-notes-composer"><textarea className="details-notes" value={noteDraft} onChange={(event) => setNoteDraft(event.target.value)} disabled={!canEdit} placeholder="Add a new dated note about communication, availability, preferences, pay expectations, travel flexibility, etc."/><button className="details-save" type="button" disabled={!canEdit || !!saving || !noteDraft.trim()} onClick={saveNotes}>{saving === "notes" ? "Adding..." : "Add Note"}</button></div>{notes.length ? <div className="details-notes-list">{notes.map((note) => <article className="details-note-card" key={note.id}><div className="details-note-meta"><span className="details-note-author">{getNoteAuthor(note)}</span><time dateTime={note.created_at}>{formatDate(note.created_at)}</time></div><p className="details-note-copy">{note.note}</p></article>)}</div> : <div className="details-notes-empty">No recruiter or admin notes yet.</div>}</section>
         {feedback ? <div className="details-feedback" role="status">{feedback}</div> : null}
       </section>}
     </main>

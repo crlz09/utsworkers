@@ -60,7 +60,12 @@ export default function CandidateWorkspaceTabs() {
         .candidate-workspace-tab { position: relative; min-height: 48px; padding: 0 2px; border: 0; background: transparent; color: #69798d; display: inline-flex; align-items: center; gap: 8px; font-family: inherit; font-size: 14px; line-height: 1.2; font-weight: 800; white-space: nowrap; cursor: pointer; }
         .candidate-workspace-tab.active { color: #225fce; }
         .candidate-workspace-tab.active::after { content: ""; position: absolute; height: 3px; left: 0; right: 0; bottom: 0; border-radius: 3px 3px 0 0; background: #2f6fed; }
-        @media(max-width:820px) { body.uts-operations-shell-no-header .candidate-workspace-title { padding-left: 48px; } }
+        .candidate-workspace-tab:focus-visible { outline: 2px solid #225fce; outline-offset: -3px; }
+        @media(max-width:620px) {
+          .candidate-workspace-title { padding: 8px 0; flex-wrap: wrap; gap: 6px; }
+          .candidate-workspace-head .candidate-workspace-tabs { gap: 2px; justify-content: space-between; }
+          .candidate-workspace-tab { flex: 1 0 auto; flex-direction: column; justify-content: center; gap: 4px; min-height: 54px; font-size: clamp(11px,3vw,13px); }
+        }
         @media(max-width:820px) { .candidate-workspace-head { top: var(--uts-content-header-offset, 0px); } .candidate-workspace-head-inner { width: min(100% - 24px, 1380px); } .candidate-workspace-title { min-height: 50px; } .candidate-workspace-tabs { gap: 18px; } }
       `}</style>
       <section className="candidate-workspace-head">
@@ -87,7 +92,7 @@ export default function CandidateWorkspaceTabs() {
               const Icon = tab.icon;
               const active = location.pathname === tab.path;
               return (
-                <button key={tab.path} type="button" className={`candidate-workspace-tab${active ? " active" : ""}`} onClick={() => navigate(tab.path)}>
+                <button key={tab.path} aria-current={active ? "page" : undefined} type="button" className={`candidate-workspace-tab${active ? " active" : ""}`} onClick={() => navigate(tab.path)}>
                   <Icon size={17} /> {tab.label}
                 </button>
               );

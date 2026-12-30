@@ -1,0 +1,60 @@
+details.candidate-history {
+  display: block;
+}
+.candidate-history summary {
+  font-weight: 750;
+  cursor: pointer;
+  padding: 6px 0;
+}
+.candidate-history svg {
+  vertical-align: middle;
+  margin-right: 6px;
+}
+.history-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  align-items: center;
+  margin: 16px 0 8px;
+}
+.candidate-history select,
+.candidate-history button,
+.details-section .contact-channel {
+  background: white;
+  border: 1px solid #cbd8e7;
+  border-radius: 9px;
+  font: inherit;
+  color: #244973;
+  padding: 9px 14px;
+  min-height: 42px;
+  cursor: pointer;
+}
+.candidate-history ol {
+  list-style: none;
+  padding: 0;
+}
+.candidate-history li {
+  display: grid;
+  grid-template-columns: 106px minmax(0, 1fr);
+  gap: 14px;
+  padding: 14px 0;
+  border-top: 1px solid #dbe4ef;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.candidate-history time,
+.candidate-history small {
+  color: #506582;
+}
+.candidate-history strong {
+  display: block;
+}
+.candidate-history button {
+  margin-top: 8px;
+}
+@media (max-width: 520px) {
+  .candidate-history li {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+}

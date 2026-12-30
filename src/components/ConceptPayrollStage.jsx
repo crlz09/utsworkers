@@ -1,7 +1,9 @@
 import ConceptRowResolution from "./ConceptRowResolution";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { CheckCircle2, Settings2, ChevronDown, ChevronUp } from "lucide-react";
-import { calculateLine, summary, validateLine } from "../lib/conceptEngine";
+import { reconcile } from "../lib/conceptReconciliation";
+import { employeeTerms } from "../lib/conceptWorkflow";
+import ConceptReconciliation from "./ConceptReconciliation";
 const usd = (n) =>
   n == null
     ? "Pendiente"
@@ -28,19 +30,19 @@ export default function ConceptPayrollStage({
     [reviewed, setReviewed] = useState(false),
     [expanded, setExpanded] = useState(new Set());
   const locked = doc.status !== "Draft",
-    totals = summary(doc.rows, doc.adjustments);
-  const rows = doc.rows.filter(
-    (r) =>
+    report = useMemo(() => reconcile(doc, r => r.workerId ? employeeTerms(r.workerId, directory, r.project) : {}), [doc, directory]),
+    totals = report.totals;
+  const rows = report.lines.filter(
+    ({row:r, review}) =>
       (!query ||
         `${r.sourceName} ${directory.workers.find((w) => w.id === r.workerId)?.name || ""}`
           .toLowerCase()
           .includes(query.toLowerCase())) &&
-      (!exceptions ||
-        validateLine(r, doc.rows, { requireGusto: false }).length),
+      (!exceptions || review),
   );
   return (
     <>
-      <section className="concept-card">
+      <section className="concept-card concept-payroll-section">
         <div className="concept-section-title">
           <div>
             <p className="concept-kicker">ETAPA 3</p>
@@ -63,7 +65,7 @@ export default function ConceptPayrollStage({
             </button>
           </div>
         </div>
-        <div className="concept-metrics">
+        <div className="concept-metrics concept-payroll-metrics">
           <div>
             <small>Empleados incluidos</small>
             <strong>{totals.workers}</strong>
@@ -75,6 +77,14 @@ export default function ConceptPayrollStage({
           <div>
             <small>Horas OT</small>
             <strong>{totals.overtime}</strong>
+          </div>
+          {totals.doubleTime > 0 && <div>
+            <small>Horas DT</small>
+            <strong>{totals.doubleTime}</strong>
+          </div>}
+          <div className="concept-total-hours">
+            <small>Total Horas</small>
+            <strong>{totals.physicalHours.toLocaleString("en-US", { maximumFractionDigits: 4 })}</strong>
           </div>
           <div>
             <small>Per diem</small>
@@ -91,22 +101,24 @@ export default function ConceptPayrollStage({
             <strong>{issues.length}</strong>
           </div>
         </div>
+        <ConceptReconciliation doc={doc} report={report} usd={usd} onEdit={onEdit} />
+        {issues.some(i=>!i.id) && <p role="status">Pendientes generales · {issues.filter(i=>!i.id).map(i=>i.message).join(" · ")}</p>}
         <div className="concept-filters">
           <input
             aria-label="Buscar en nómina"
-            placeholder="Buscar empleado o nombre CTS…"
+            placeholder="Empleado o nombre CTS…"
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => { setReviewed(false); setQuery(e.target.value); }}
           />
           <label className="concept-check">
             <input
               type="checkbox"
               checked={exceptions}
-              onChange={(e) => setExceptions(e.target.checked)}
+              onChange={(e) => { setReviewed(false); setExceptions(e.target.checked); }}
             />
-            Solo pendientes
+            Solo pendientes ({report.reviewCount})
           </label>
-          <span className="concept-muted">{rows.length} filas visibles</span>
+          <span className="concept-muted">{rows.length} {rows.length===1?"fila visible":"filas visibles"}</span>
         </div>
         <div
           className="concept-table-scroll concept-payroll-table"
@@ -130,11 +142,10 @@ export default function ConceptPayrollStage({
               </tr>
             </thead>
             <tbody>
-              {rows.map((r) => {
-                const a = calculateLine(r),
-                  errors = validateLine(r, doc.rows, { requireGusto: false });
+              {rows.map(({row:r, amounts:a, flags, errors:validation, review}) => {
+                const errors = [...flags,...validation];
                 return (
-                  <tr key={r.id} className={expanded.has(r.id) ? "is-expanded" : ""}>
+                  <tr data-review={review} key={r.id} className={expanded.has(r.id) ? "is-expanded" : ""}>
                     <td className="concept-payroll-person">
                       <div className="concept-payroll-card-heading">
                         <div>
@@ -142,6 +153,7 @@ export default function ConceptPayrollStage({
                             {directory.workers.find((w) => w.id === r.workerId)?.name || r.sourceName}
                           </button>
                           <small>{r.project}</small>
+                          {review && <small className="review-label">Revisar · {errors.join(" · ")}</small>}
                         </div>
                         <strong className="concept-tablet-only">{usd(a.totalPay)}</strong>
                       </div>
@@ -164,7 +176,7 @@ export default function ConceptPayrollStage({
                         </button>
                       </div>
                       <span className={`concept-tablet-only concept-payroll-card-status ${errors.length ? "concept-status-error" : "concept-status-ok"}`}>
-                        {errors.length ? `${errors.length} pendientes` : "Revisado"}
+                        {errors.length ? `${errors.length} ${errors.length===1?"pendiente":"pendientes"}` : "Revisado"}
                       </span>
                       <ConceptRowResolution row={r} busy={busy} locked={locked} onResolve={(...args)=>{onResolve(...args);setReviewed(false);}} />
                     </td>
@@ -296,7 +308,7 @@ export default function ConceptPayrollStage({
                         onClick={() => onEdit(r.id)}
                       >
                         {errors.length
-                          ? `${errors.length} pendientes`
+                          ? `${errors.length} ${errors.length===1?"pendiente":"pendientes"}`
                           : "Revisado"}
                       </button>
                     </td>
@@ -324,7 +336,7 @@ export default function ConceptPayrollStage({
             <button
               disabled={busy || !reviewed}
               onClick={() => {
-                onConfirmRows(rows.map((r) => r.id));
+                onConfirmRows(rows.map(({row}) => row.id));
                 setReviewed(false);
               }}
             >

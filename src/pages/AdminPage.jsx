@@ -185,11 +185,16 @@ function PageStyles() {
         }
       }
 
-      @media (max-width: 950px) {
+      .admin-dashboard, .admin-panel, .workers-list, .worker-card, .worker-top > div {
+        min-width: 0;
+        grid-template-columns: minmax(0, 1fr);
+      }
+      .worker-card { overflow-wrap: anywhere; }
+      .worker-card svg { flex-shrink: 0; }
+      @media (max-width: 1150px) {
+        .stats-grid, .worker-meta { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
         .filters-grid,
-        .stats-grid,
         .worker-top,
-        .worker-meta,
         .worker-notes,
         .worker-dates,
         .document-upload-grid,
@@ -322,7 +327,7 @@ function PageStyles() {
         .worker-mobile-action-menu { display: block !important; }
       }
 
-      @media (min-width: 951px) {
+      @media (min-width: 1151px) {
         .worker-card {
           padding: 16px !important;
           gap: 12px !important;

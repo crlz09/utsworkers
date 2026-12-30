@@ -1,3 +1,4 @@
+import OperationsSearch from "./OperationsSearch";
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
@@ -207,6 +208,27 @@ export default function UtsTopNavBar({ rightSlot = null }) {
     window.location.href = "/login";
   };
 
+  const [finding, setFinding] = useState(false);
+  useEffect(() => {
+    if (isRegister || !access?.isAdmin) return;
+    const shortcut = e => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        if (!document.querySelector("dialog[open]")) {
+          setMobileOpen(false);
+          setFinding(true);
+        }
+      }
+    };
+    window.addEventListener("keydown", shortcut);
+    return () => window.removeEventListener("keydown", shortcut);
+  }, [isRegister, access?.isAdmin]);
+  const searchButton = (sidebar = false) => access?.isAdmin && (
+    <button type="button" className={sidebar ? "uts-ops-nav-btn" : "uts-ops-icon-btn ops-find"} onClick={() => {setMobileOpen(false);setFinding(true);}} aria-label="Search UTS" title="Search UTS (⌘ / Ctrl + K)">
+      <Search size={18}/>{sidebar && <span>Search UTS</span>}
+    </button>
+  );
+
   if (isRegister) {
     return (
       <header
@@ -229,6 +251,7 @@ export default function UtsTopNavBar({ rightSlot = null }) {
 
   return (
     <>
+      {finding && access?.isAdmin && <OperationsSearch key={String(canAccessPayroll(access))} payroll={canAccessPayroll(access)} onClose={()=>setFinding(false)}/>}
       <aside className={`uts-ops-sidebar ${mobileOpen ? "mobile-open" : ""}`} aria-label="Main navigation">
         <div className="uts-ops-brand" onClick={() => goToNavItem("/admin/candidate")} title="Candidates home">
           <img src={utsLogo} alt="UTS" />
@@ -239,6 +262,7 @@ export default function UtsTopNavBar({ rightSlot = null }) {
         </button>
         <nav className="uts-ops-nav">
           <div className="uts-ops-section-label">Workspace</div>
+          {searchButton(true)}
           {NAV_ITEMS.filter((item) => (!item.financeOnly || access?.financeAllowed === true) && (!item.payrollOnly || canAccessPayroll(access)) && (!item.supervisorOnly || canViewActivity) && (!item.adminOnly || canViewDocs)).map((item) => {
             const Icon = item.icon;
             const active = item.section === "overview"
@@ -277,9 +301,13 @@ export default function UtsTopNavBar({ rightSlot = null }) {
       />
 
       {!showWorkspaceHeader ? (
-        <button className="uts-ops-icon-btn uts-ops-floating-menu" type="button" onClick={() => setMobileOpen((value) => !value)} aria-label="Open navigation">
-          {mobileOpen ? <X size={19} /> : <Menu size={19} />}
-        </button>
+        <div className="uts-ops-mobile-strip">
+          <button className="uts-ops-icon-btn uts-ops-floating-menu" type="button" onClick={() => setMobileOpen((value) => !value)} aria-label="Open navigation">
+            {mobileOpen ? <X size={19} /> : <Menu size={19} />}
+          </button>
+          UTS Operations
+          {searchButton()}
+        </div>
       ) : null}
 
       {showWorkspaceHeader ? <header className="uts-ops-topbar">
@@ -288,10 +316,11 @@ export default function UtsTopNavBar({ rightSlot = null }) {
         </button>
         {location.pathname === "/admin/overview" ? <form className="uts-global-search" onSubmit={handleSearch} role="search">
           <Search size={18} />
-          <input ref={globalSearchInputRef} value={globalSearch} onChange={handleGlobalSearchChange} placeholder="Search candidates by name, email or phone..." aria-label="Search candidates" />
+          <input ref={globalSearchInputRef} value={globalSearch} onChange={handleGlobalSearchChange} placeholder="Search candidates…" title="Search by name, email or phone" aria-label="Search candidates" />
           {globalSearch ? <button className="uts-search-clear" type="button" onClick={clearGlobalSearch} aria-label="Clear search" title="Clear search"><X size={15} /></button> : null}
         </form> : null}
         <div className="uts-ops-top-actions">
+          {searchButton()}
           {rightSlot}
 
         </div>

@@ -105,7 +105,7 @@ export default function ConceptGustoStage({
               const code =
                 g.codes.size === 1 ? g.codes.values().next().value : "";
               return (
-                <tr key={g.workerId}>
+                <tr data-review={!!template.length && (!code || template.filter(t=>t.worker_code===code).length!==1)} key={g.workerId}>
                   <td>{g.name}</td>
                   <td>{g.regular}</td>
                   <td>{g.overtime}</td>

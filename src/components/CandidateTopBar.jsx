@@ -58,12 +58,12 @@ export default function CandidateTopBar({ workerName = "Candidate portal", admin
         .candidate-nav-button.active { color: white; background: rgba(255,255,255,.12); }
         .candidate-nav-button:disabled { cursor: not-allowed; opacity: .42; }
         .candidate-logout { justify-self: end; color: white; border: 1px solid rgba(255,255,255,.18); }
-        @media(max-width:760px){
+        @media(max-width:980px){
           .candidate-bar-inner { width: min(100% - 20px,1080px); min-height: 68px; grid-template-columns: 1fr auto; gap: 8px; }
           .candidate-brand img { height: 42px; }
           .candidate-brand-copy { display:none; }
           .candidate-nav { order: 3; grid-column: 1 / -1; justify-content: center; padding-bottom: 9px; }
-          .candidate-nav-button { flex:1; justify-content:center; padding:9px 8px; font-size:13px; }
+          .candidate-nav-button { min-height:44px; flex:1; justify-content:center; padding:9px 8px; font-size:13px; }
           .candidate-logout span { display:none; }
         }
       `}</style>

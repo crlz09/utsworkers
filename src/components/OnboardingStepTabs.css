@@ -36,3 +36,7 @@
     padding: 12px;
   }
 }
+
+@media (max-width: 410px) {
+  .onboarding-step-tabs a { flex-direction: column; padding: 8px 2px; gap: 4px; font-size: 12px; }
+}

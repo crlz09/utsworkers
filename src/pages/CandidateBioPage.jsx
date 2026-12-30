@@ -131,8 +131,16 @@ export default function CandidateBioPage() {
         .candidate-bio-modal-backdrop { position: fixed; inset: 0; z-index: 120; padding: 18px; display: grid; place-items: center; background: rgba(15,23,42,.58); }
         .candidate-bio-modal { width: min(940px,100%); max-height: 94dvh; overflow: auto; padding: 22px; border-radius: 14px; background: white; box-shadow: 0 28px 90px rgba(15,23,42,.3); }
         .candidate-bio-modal-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding-bottom: 18px; border-bottom: 1px solid #e4e8ed; }
-        .candidate-bio-modal-close { width: 38px; height: 38px; padding: 0; border: 1px solid #d6dde6; border-radius: 8px; display: grid; place-items: center; background: white; color: #526277; cursor: pointer; }
-        @media(max-width:720px){.candidate-bio-shell{width:min(100% - 24px,1120px);padding-top:18px}.candidate-bio-card{padding:18px}.candidate-bio-head{flex-direction:column}.candidate-bio-actions{width:100%;justify-content:stretch}.candidate-bio-button{flex:1}.candidate-bio-grid{grid-template-columns:1fr}}
+        .candidate-bio-modal-close { flex: none; width: 44px; height: 44px; padding: 0; border: 1px solid #d6dde6; border-radius: 8px; display: grid; place-items: center; background: white; color: #526277; cursor: pointer; }
+        @media(max-width:720px){.candidate-bio-shell{width:min(100% - 24px,1120px);padding-top:18px}.candidate-bio-card{padding:18px}.candidate-bio-head{flex-direction:column}.candidate-bio-actions{width:100%;justify-content:stretch}.candidate-bio-button{flex:1}.candidate-bio-grid{grid-template-columns:minmax(0,1fr)}}
+        @media(max-width:540px) {
+          .candidate-bio-modal-backdrop { padding: 10px; grid-template-columns: minmax(0,1fr); }
+          .candidate-bio-modal { box-sizing: border-box; padding: 14px; max-height: calc(100dvh - 24px); overscroll-behavior: contain; }
+          .candidate-bio-modal-head { gap: 8px; padding-bottom: 10px; }
+          .candidate-bio-field, .candidate-bio-input { min-width: 0; }
+          .candidate-bio-input { font-size: 16px; box-sizing: border-box; }
+          .candidate-bio-empty { padding: 16px; min-height: 0; }
+        }
       `}</style>
 
       <CandidateWorkspaceTabs />
@@ -163,7 +171,7 @@ export default function CandidateBioPage() {
         <div className="candidate-bio-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="candidate-bio-editor-title">
           <div className="candidate-bio-modal">
             <div className="candidate-bio-modal-head">
-              <div><div className="candidate-bio-kicker">CTS SERVICE BIO</div><h2 id="candidate-bio-editor-title" style={{ margin: "5px 0", fontSize: 27 }}>Review before generating</h2><div style={{ color: "#6b7b8f", lineHeight: 1.5 }}>Confirm every field and complete any information that is missing.</div></div>
+              <div><div className="candidate-bio-kicker">CTS SERVICE BIO</div><h2 id="candidate-bio-editor-title" style={{ margin: "5px 0", fontSize: "clamp(20px, 5vw, 27px)" }}>Review before generating</h2><div style={{ color: "#6b7b8f", lineHeight: 1.5 }}>Confirm every field and complete any information that is missing.</div></div>
               <button className="candidate-bio-modal-close" type="button" onClick={() => setEditorOpen(false)} aria-label="Close BIO editor"><X size={18} /></button>
             </div>
             <div className="candidate-bio-form">

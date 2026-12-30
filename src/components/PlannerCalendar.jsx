@@ -3,7 +3,7 @@ import { calendarDays, localDateKey } from '../lib/planner';
 
 export default function PlannerCalendar({ tasks, onOpen, onCreate, onReschedule, busy }) {
   const [anchor, setAnchor] = useState(localDateKey());
-  const [mode, setMode] = useState('month');
+  const [mode, setMode] = useState(() => window.matchMedia('(max-width: 740px)').matches ? 'week' : 'month');
   const days = calendarDays(anchor, mode);
   const today = localDateKey();
   const move = (direction) => {
@@ -28,7 +28,10 @@ export default function PlannerCalendar({ tasks, onOpen, onCreate, onReschedule,
           e.preventDefault(); const task = tasks.find(t => t.id === e.dataTransfer.getData('text/plain'));
           if (task && !busy) onReschedule(task, day);
         }}>
-        <div className="planner-day-heading"><time dateTime={day}>{Number(day.slice(-2))}</time><button disabled={busy} aria-label={`Add task on ${day}`} onClick={() => onCreate(day)}>+</button></div>
+        <div className="planner-day-heading"><time dateTime={day}>
+          <span className="planner-day-label">{new Date(day + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'short', month: 'short' })} </span>
+          {Number(day.slice(-2))}
+        </time><button disabled={busy} aria-label={`Add task on ${day}`} onClick={() => onCreate(day)}>+</button></div>
         {tasks.filter(t => t.due_date === day).map(task => <button key={task.id} className={`planner-calendar-event ${task.status}`} draggable={!busy}
           onDragStart={e => e.dataTransfer.setData('text/plain', task.id)} onClick={() => onOpen(task)}>
           {task.recurrence === 'weekly' ? '↻ ' : ''}{task.title}<small>{task.worker?.name || task.status.replaceAll('_', ' ')}</small>
