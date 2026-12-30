@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {PGlite} from '@electric-sql/pglite';
-import {conceptInvoiceSource,conceptOpeningStep} from '../src/lib/conceptInvoice.js';
+import {billingSourceForDraft,conceptInvoiceSource,conceptOpeningStep} from '../src/lib/conceptInvoice.js';
 import {weeklyInvoiceLines,weeklyReportTotals} from '../src/lib/ctsWeeklyReport.js';
 import {createWeeklyInvoice} from '../src/lib/ctsWeeklyInvoice.js';
 const rows=()=>[['EMPLOYEE NAME','CONTRACTOR'],['UTS 12/13/2026',null,'HOURS','OT HOURS',null,'RATE'],
@@ -49,6 +49,7 @@ test('shared CTS RPC finalizes the same invoice once and registers Finance once,
   assert.equal((await db.query('select count(*) n from finance_entries')).rows[0].n,1);
   await assert.rejects(db.query('select public.save_cts_weekly_report($1,$2,$3::jsonb)',[id,revision,JSON.stringify(source)]),/invoiced|locked|changed/i);
   await db.exec('create schema concept_private');await db.exec(sql('20261216205036_concept_cts_invoice_stage'));
+  await db.exec(sql('20261230120000_cts_invoice_source_rates'));
   await db.query('select concept_private.validate_invoice_source($1::jsonb)',[JSON.stringify(source)]);
   await db.exec(`create function public.concept_can_access() returns boolean language sql as $$select true$$;
    create table public.concept_payrolls(id uuid,week_ending date,status text,payload jsonb,version integer,created_by uuid,created_at timestamptz,approved_at timestamptz,updated_by uuid,updated_at timestamptz,change_reason text);
@@ -61,5 +62,32 @@ test('shared CTS RPC finalizes the same invoice once and registers Finance once,
   await assert.rejects(db.query('select concept_private.validate_invoice_source($1::jsonb)',[JSON.stringify(invalid)]),/Unknown CTS employee/);
   invalid.entries[0]=source.entries[0];invalid.warnings=[{privateData:'DO-NOT-STORE'}];
   await assert.rejects(db.query('select concept_private.validate_invoice_source($1::jsonb)',[JSON.stringify(invalid)]),/Invalid CTS warning/);
+  // G and L are independent of the general fee. Two half-cent REG
+  // amounts must add to exactly 81.25, not 81.26.
+  const data = rows();
+  data.splice(2, data.length-2,
+    ['A','Site',1.25,0,0,32.5,42,0,40.625,0,0,0],
+    ['B','Site',1.25,0,0,32.5,42,0,40.625,0,0,0],
+    ['C','Site',40,11.5,0,44.5,60,0,1780,690,0,57.5],
+    [null,null,null,null,null,null,null,null,'TOTAL DUE 12/13/2026',2608.75]);
+  const imported = conceptInvoiceSource(data,'QA.xlsx','2026-12-13');
+  assert.equal(weeklyReportTotals(imported).difference,0);
+  const old = structuredClone(imported);
+  delete old.billingVersion;
+  const e = old.entries[2];
+  delete e.otRate; delete e.otFeeAmount; delete e.otFeeHours;
+  const payroll = [{sourceName:'C',project:'Site',sourceHours:{regular:40,overtime:11.5},
+    serviceFee:57.5,otBillRate:60,sourceBilling:2527.5,payRate:12,regular:1}];
+  const original = structuredClone({old,payroll});
+  const restored = billingSourceForDraft(old,payroll);
+  assert.deepEqual({old,payroll},original);
+  assert.deepEqual(weeklyInvoiceLines(restored),weeklyInvoiceLines(imported));
+  assert.equal(billingSourceForDraft(old,[]).billingVersion,undefined);
+  await db.query('select concept_private.validate_invoice_source($1::jsonb)',[JSON.stringify(restored)]);
+  const lines = (await db.query('select public.cts_weekly_invoice_lines($1) as lines',[JSON.stringify(restored)])).rows[0].lines;
+  assert.deepEqual(lines.map(x=>x.amount),[40.63,40.62,1780,747.5]);
+  assert.equal(lines.at(-1).rate,65);
+  restored.entries[2].otFeeHours=0;
+  await assert.rejects(db.query('select public.cts_weekly_invoice_lines($1)',[JSON.stringify(restored)]),/Invalid OT fee/);
  } finally {await db.close();}
 });

@@ -48,7 +48,7 @@ import {
   paymentIssues,
 } from "../lib/conceptWorkflow";
 import { resolveConceptRow } from "../lib/conceptRowActions";
-import { conceptInvoiceSource, conceptOpeningStep } from "../lib/conceptInvoice";
+import { billingSourceForDraft, conceptInvoiceSource, conceptOpeningStep } from "../lib/conceptInvoice";
 import CtsWeeklyPage from "./CtsWeeklyPage";
 import ConceptEmployees from "../components/ConceptEmployees";
 import ConceptCtsStage from "../components/ConceptCtsStage";
@@ -1122,7 +1122,7 @@ export default function ConceptPage() {
                   onConfirm={(readOnly) => ctsBlocked ? setStep(3) : run(() => confirmCts(readOnly))}
                 />
               )}
-              {step === 2 && !ctsBlocked && <CtsWeeklyPage key={doc.id} embedded weekEnding={doc.weekEnding} sourceReport={doc.ctsInvoiceSource} onContinue={() => setStep(3)} />}
+              {step === 2 && !ctsBlocked && <CtsWeeklyPage key={doc.id} embedded weekEnding={doc.weekEnding} sourceReport={billingSourceForDraft(doc.ctsInvoiceSource, doc.rows)} onContinue={() => setStep(3)} />}
               {step === 3 && (
                 <ConceptPayrollStage
                   key={doc.id}

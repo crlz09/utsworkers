@@ -8,20 +8,41 @@ const validNumber = (v) => typeof v === 'number' && Number.isFinite(v) && v >= 0
 export function blankWeeklyReport() {
   return { weekEnding: '', fee: 5, entries: [], adjustments: [], deductions: [], sourceTotal: null, sourceFilename: '', sourceHash: '', notes: '', warnings: [] };
 }
-export function weeklyInvoiceLines(report) {
+export function billingFee(e, fee) {
+  return (Number(e.regular) + Number(e.doubleTime || 0)) * fee +
+    Number(e.overtime) * (e.otFeeHours ? e.otFeeAmount / e.otFeeHours : fee);
+}
+export function overtimeRate(e, fee) {
+  const wage = e.otRate ?? (e.rate - fee) * 1.5;
+  return wage + (e.otFeeHours ? e.otFeeAmount / e.otFeeHours : Number(fee));
+}
+
+// Allocate fractional cents as the invoice accumulates, so displayed lines
+// sum to the rounded total without adding a synthetic adjustment.
+export function weeklyInvoiceLines(report, entryTotals = []) {
+  let carry = 0;
+  function amount(raw) {
+    if (report.billingVersion !== 2) return moneyValue(raw);
+    const precise = Math.round(raw * 1e8) + carry;
+    const rounded = Math.round(precise / 1e6);
+    carry = precise - rounded * 1e6;
+    return rounded / 100;
+  }
   const lines = [];
   for (const e of report.entries) {
-    if (e.regular > 0) lines.push({ line_type: 'hours', product_service_name: 'Regular hours', worker_name: e.name, project_name: e.contractor, details: `Week Period: ${weekPeriodLabel(report.weekEnding)}`, qty: e.regular, rate: e.rate, amount: moneyValue(e.regular * e.rate) });
+    const first = lines.length;
+    if (e.regular > 0) lines.push({ line_type: 'hours', product_service_name: 'Regular hours', worker_name: e.name, project_name: e.contractor, details: `Week Period: ${weekPeriodLabel(report.weekEnding)}`, qty: e.regular, rate: e.rate, amount: amount(e.regular * e.rate) });
     if (e.overtime > 0) {
       // Preserve fractional cents in hourly rates; round only the line amount.
-      const rate = (e.rate - report.fee) * 1.5 + report.fee;
-      lines.push({ line_type: 'hours', product_service_name: 'Overtime hours', worker_name: e.name, project_name: e.contractor, details: `Week Period: ${weekPeriodLabel(report.weekEnding)}`, qty: e.overtime, rate, amount: moneyValue(e.overtime * rate) });
+      const rate = overtimeRate(e, report.fee);
+      lines.push({ line_type: 'hours', product_service_name: 'Overtime hours', worker_name: e.name, project_name: e.contractor, details: `Week Period: ${weekPeriodLabel(report.weekEnding)}`, qty: e.overtime, rate, amount: amount(e.overtime * rate) });
     }
     if (e.doubleTime > 0) {
       const rate = (e.rate - report.fee) * 2 + report.fee;
-      lines.push({ line_type: 'hours', product_service_name: 'Double time hours', worker_name: e.name, project_name: e.contractor, details: `Week Period: ${weekPeriodLabel(report.weekEnding)}`, qty: e.doubleTime, rate, amount: moneyValue(e.doubleTime * rate) });
+      lines.push({ line_type: 'hours', product_service_name: 'Double time hours', worker_name: e.name, project_name: e.contractor, details: `Week Period: ${weekPeriodLabel(report.weekEnding)}`, qty: e.doubleTime, rate, amount: amount(e.doubleTime * rate) });
     }
-    if (e.perDiemDays > 0 && e.perDiemRate > 0) lines.push({ line_type: 'hours', product_service_name: 'Per diem', worker_name: e.name, project_name: e.contractor, details: `Week Period: ${weekPeriodLabel(report.weekEnding)}`, qty: e.perDiemDays, rate: e.perDiemRate, amount: moneyValue(e.perDiemDays * e.perDiemRate) });
+    if (e.perDiemDays > 0 && e.perDiemRate > 0) lines.push({ line_type: 'hours', product_service_name: 'Per diem', worker_name: e.name, project_name: e.contractor, details: `Week Period: ${weekPeriodLabel(report.weekEnding)}`, qty: e.perDiemDays, rate: e.perDiemRate, amount: amount(e.perDiemDays * e.perDiemRate) });
+    entryTotals.push(lines.slice(first).reduce((n, line) => n + cents(line.amount), 0) / 100);
   }
   for (const a of report.adjustments) if (a.amount > 0) lines.push({ line_type: 'hours', product_service_name: 'Reimbursement / additional charge', worker_name: '', project_name: a.description, details: `Week Period: ${weekPeriodLabel(report.weekEnding)}`, qty: 1, rate: a.amount, amount: moneyValue(a.amount) });
   for (const d of report.deductions || []) if (d.amount > 0) lines.push({ line_type: 'manual', product_service_name: 'Deduction / credit to CTS', worker_name: '', project_name: d.description, details: `${d.description} · Week Period: ${weekPeriodLabel(report.weekEnding)}`, qty: 1, rate: -d.amount, amount: -moneyValue(d.amount) });
@@ -35,7 +56,7 @@ export function weeklyReportTotals(report) {
   const regular = report.entries.reduce((s, e) => s + Number(e.regular || 0), 0);
   const overtime = report.entries.reduce((s, e) => s + Number(e.overtime || 0), 0);
   const doubleTime = report.entries.reduce((s, e) => s + Number(e.doubleTime || 0), 0);
-  return { total, subtotal, deductions, regular, overtime, doubleTime, hours: regular + overtime + doubleTime, fee: moneyValue((regular + overtime + doubleTime) * report.fee), difference: report.sourceTotal == null ? 0 : moneyValue(total - report.sourceTotal) };
+  return { total, subtotal, deductions, regular, overtime, doubleTime, hours: regular + overtime + doubleTime, fee: moneyValue(report.entries.reduce((sum, e) => sum + billingFee(e, report.fee), 0)), difference: report.sourceTotal == null ? 0 : moneyValue(total - report.sourceTotal) };
 }
 export function validateWeeklyReport(report) {
   const errors = [];
@@ -48,6 +69,9 @@ export function validateWeeklyReport(report) {
     if (!text(e.name) || !text(e.contractor)) errors.push(`Fila ${i + 1}: indica empleado y contratista/proyecto.`);
     if (['regular', 'overtime', 'rate', 'perDiemDays', 'perDiemRate'].some((k) => !validNumber(e[k]))) errors.push(`Fila ${i + 1}: revisa los valores numéricos.`);
     if (Object.hasOwn(e, 'doubleTime') && !validNumber(e.doubleTime)) errors.push(`Fila ${i + 1}: revisa las horas Double Time.`);
+    if ((e.otRate != null && !validNumber(e.otRate)) ||
+        ((e.otFeeAmount != null || e.otFeeHours != null) && (!validNumber(e.otFeeAmount) || !validNumber(e.otFeeHours) || !e.otFeeHours)))
+      errors.push(`Fila ${i + 1}: verifica OT RATE y el fee de CTS.`);
     if (e.regular > 40) errors.push(`Fila ${i + 1}: separa las horas sobre 40 como overtime.`);
     if (e.rate < report.fee) errors.push(`Fila ${i + 1}: CTS RATE no puede ser menor que el fee.`);
   }
@@ -72,7 +96,7 @@ export function parseWeeklyReport(rows, filename = '', fee = 5) {
   if (!validNumber(fee)) throw new Error('Fee inválido.');
   const header = rows.findIndex((r) => norm(r[0]) === 'EMPLOYEE NAME' && norm(r[1]) === 'CONTRACTOR');
   if (header < 0 || norm(rows[header + 1]?.[5]) !== 'RATE' || norm(rows[header + 1]?.[3]) !== 'OT HOURS') throw new Error('Se esperaba el formato UTS WEEK ENDING (EMPLOYEE NAME, CONTRACTOR, HOURS, OT HOURS y RATE).');
-  const report = { ...blankWeeklyReport(), fee, sourceFilename: filename };
+  const report = { ...blankWeeklyReport(), billingVersion: 2, fee, sourceFilename: filename };
   report.weekEnding = parseDate(rows[header + 1]?.[0]) || parseDate(filename);
   const totalRow = rows.findIndex((r) => norm(r[8]).startsWith('TOTAL DUE'));
   if (totalRow < 0) throw new Error('No se encontró TOTAL DUE en el reporte.');
@@ -108,8 +132,21 @@ export function parseWeeklyReport(rows, filename = '', fee = 5) {
       report.entries.push(e);
       const multiplier = isDoubleTime ? 2 : 1.5;
       const premiumHours = isDoubleTime ? e.doubleTime : e.overtime;
-      const otWage = (e.rate - fee) * multiplier;
-      if (r[6] != null && Math.abs(numeric(r[6], `G${i + 1}`) - otWage) > 0.01) report.warnings.push(`${e.name}: ${isDoubleTime ? 'DT' : 'OT'} RATE del Excel difiere de (RATE − fee) × ${multiplier}. Revisa la tarifa.`);
+      const fallback = (e.rate - fee) * multiplier;
+      if (e.overtime > 0 && r[6] != null) {
+        e.otRate = numeric(r[6], `G${i + 1}`);
+      }
+      if (e.overtime > 0 && r[11] != null) {
+        e.otFeeAmount = numeric(r[11], `L${i + 1}`);
+        e.otFeeHours = e.overtime;
+      }
+      if (e.otRate != null && Math.abs(e.otRate - fallback) > 0.01 &&
+          (r[9] == null || Math.abs(numeric(r[9], `J${i + 1}`) - e.otRate * e.overtime) > 0.01 ||
+           Math.abs(e.otRate - (e.rate - fee) * 2) < 0.001))
+        report.warnings.push(`${e.name} (fila ${i + 1}): verifica OT RATE, total OT y clasificación DT.`);
+      const otWage = e.otRate ?? fallback;
+      if (isDoubleTime && r[6] != null && Math.abs(numeric(r[6], `G${i + 1}`) - fallback) > 0.01)
+        report.warnings.push(`${e.name}: DT RATE del Excel difiere del cálculo. Revisa la tarifa.`);
       for (const [col, expected] of [[8, e.regular * e.rate], [9, premiumHours * otWage], [10, e.perDiemDays * e.perDiemRate], [11, premiumHours * fee]]) {
         if (r[col] != null && Math.abs(numeric(r[col], `Fila ${i + 1}`) - moneyValue(expected)) > 0.01) report.warnings.push(`${e.name}: un importe de la fila ${i + 1} no coincide con las horas y tarifas.`);
       }

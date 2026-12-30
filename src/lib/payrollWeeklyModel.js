@@ -1,4 +1,4 @@
-import { moneyValue, weeklyReportTotals } from './ctsWeeklyReport.js';
+import { billingFee, moneyValue, weeklyInvoiceLines, weeklyReportTotals } from './ctsWeeklyReport.js';
 import { normalizePayrollName } from './paystubImport.js';
 import { assignmentPerDiem } from './candidateCompensation.js';
 export { assignmentPerDiem } from './candidateCompensation.js';
@@ -15,7 +15,8 @@ function nameMatches(source, name) {
 }
 
 export function weeklySourceGroups(report) {
-  const result = new Map();
+  const result = new Map(), amounts = [];
+  weeklyInvoiceLines({ ...report, adjustments: [], deductions: [] }, amounts);
   for (const [index, entry] of report.entries.entries()) {
     const key = weeklySourceKey(entry);
     if (!result.has(key)) result.set(key, { key, name: entry.name, contractor: entry.contractor, entries: [], indices: [] });
@@ -23,7 +24,7 @@ export function weeklySourceGroups(report) {
   }
   return [...result.values()].map(group => ({ ...group,
     regular: sum(group.entries, 'regular'), overtime: sum(group.entries, 'overtime'), doubleTime: sum(group.entries, 'doubleTime'),
-    income: moneyValue(group.entries.reduce((n, e) => n + moneyValue(e.regular * e.rate) + moneyValue(e.overtime * ((e.rate - report.fee) * 1.5 + report.fee)) + moneyValue((e.doubleTime || 0) * ((e.rate - report.fee) * 2 + report.fee)) + moneyValue(e.perDiemDays * e.perDiemRate), 0)),
+    income: moneyValue(group.indices.reduce((n, i) => n + amounts[i], 0)),
   }));
 }
 
@@ -101,7 +102,7 @@ export function calculateWeeklyModel(report, inputs, assignments, adjustmentLink
     const valid = !issues.length;
     return { ...group, input, assignment, active, issues, income, wages, perDiem, earned, net,
       carryForward: net != null ? moneyValue(Math.max(0, recoveries - earned)) : null,
-      cost, fee: moneyValue((sourceGroup.regular + sourceGroup.overtime + sourceGroup.doubleTime) * report.fee),
+      cost, fee: moneyValue(sourceGroup.entries.reduce((n, e) => n + billingFee(e, report.fee), 0)),
       margin: active ? valid && cost != null ? moneyValue(income - cost) : null : 0,
       notes: group.entries.map(entry => entry.notes).filter(Boolean),
     };

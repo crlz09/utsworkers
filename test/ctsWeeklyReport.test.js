@@ -34,11 +34,12 @@ test('per diem and footer reimbursements remain distinct and line amounts round 
   r.notes='Added missing per diem';
   assert.deepEqual(validateWeeklyReport(r),[]);
 });
-test('reports mismatched source formulas even if the total still matches', () => {
+test('uses G for OT and flags discrepancies in J by employee', () => {
   const rows=fixture(); rows[2][6]=42;
   const r=parseWeeklyReport(rows);
   assert.ok(r.warnings.some((w)=>w.includes('OT RATE')));
-  assert.equal(weeklyReportTotals(r).total,17408.25);
+  assert.ok(r.warnings.some(w => w.includes('Worker 1') && w.includes('no coincide')));
+  assert.equal(weeklyReportTotals(r).total,17333.25);
 });
 test('fractional-cent OT rates reconcile with Excel without rounding the hourly rate', () => {
   const rows = [
