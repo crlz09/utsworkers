@@ -1270,8 +1270,8 @@ function CtsBioModal({ worker, onClose, onSaved }) {
           <Field label="Certification(s) — one per line">
             <textarea value={bio.certifications} onChange={(event) => update("certifications", event.target.value)} style={{ ...bioInputStyle, minHeight: 76, resize: "vertical" }} />
           </Field>
-          <Field label="Internal notes (not in CTS document)">
-            <textarea value={bio.notes} onChange={(event) => update("notes", event.target.value)} style={{ ...bioInputStyle, minHeight: 76, resize: "vertical" }} />
+          <Field label="Observations (included in the CTS document)">
+            <textarea value={bio.observations ?? ""} onChange={(event) => update("observations", event.target.value)} style={{ ...bioInputStyle, minHeight: 76, resize: "vertical" }} />
           </Field>
         </div>
 
